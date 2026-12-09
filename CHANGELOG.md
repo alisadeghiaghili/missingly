@@ -50,6 +50,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `impute_mice` now accepts `strict_mode` (per-call override of
+  `missingly.config.strict_mode`), restoring the package-wide rule documented
+  in `missingly.config` for every imputation function. The manual FCS loop
+  (used with `return_history` / `return_result` / execution controls) no
+  longer swallows conditional-model failures silently: with `strict_mode=True`
+  a fit/predict failure raises `ImputationError`; with `strict_mode=False`
+  (the default) it still falls back to the observed column mean but now emits
+  a `UserWarning` naming the column. The default sklearn `IterativeImputer`
+  path propagates estimator failures unchanged (W-03).
 - `simulate_mar` / `simulate_mnar` now satisfy their definitions (WP-19; F-038,
   F-121, F-122, F-183). `frac` is the achieved overall proportion (previously
   about 1.25x for MAR and 1.125x for MNAR, and less than `frac` above 0.5): the

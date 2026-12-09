@@ -919,6 +919,53 @@ class _HistoryTrackingEstimator(BaseEstimator, RegressorMixin):
         return preds
 
 
+def _mice_model_failure(
+    col: str,
+    exc: Exception,
+    strict_mode: bool,
+    fallback: np.ndarray,
+) -> np.ndarray:
+    """Handle a conditional-model failure in the manual MICE loop.
+
+    Parameters
+    ----------
+    col : str
+        Target column whose conditional model failed.
+    exc : Exception
+        The caught fit/predict failure.
+    strict_mode : bool
+        When true, raise :class:`~missingly.exceptions.ImputationError`;
+        otherwise warn and return *fallback*.
+    fallback : np.ndarray
+        Mean-filled replacement values used when not strict.
+
+    Returns
+    -------
+    np.ndarray
+        *fallback* when not strict; never returns when strict.
+
+    Raises
+    ------
+    ImputationError
+        If ``strict_mode`` is true.
+
+    Warns
+    -----
+    UserWarning
+        If ``strict_mode`` is false, naming the affected column.
+    """
+    if strict_mode:
+        raise ImputationError(column=col, strategy="mice", original=exc) from exc
+    warnings.warn(
+        f"Conditional model for column {col!r} failed to fit or "
+        f"predict ({exc}); falling back to the observed column "
+        "mean. Set strict_mode=True to raise instead.",
+        UserWarning,
+        stacklevel=3,
+    )
+    return fallback
+
+
 def _run_mice_with_history(
     df_work: pd.DataFrame,
     missing_mask_df: pd.DataFrame,
@@ -929,6 +976,7 @@ def _run_mice_with_history(
     visit_sequence: Optional[List[str]] = None,
     predictor_matrix: Optional[pd.DataFrame] = None,
     bounds: Optional[Dict[str, Tuple[float, float]]] = None,
+    strict_mode: bool = False,
 ) -> Tuple[np.ndarray, Dict[str, List[float]]]:
     """Run MICE manually iteration-by-iteration to capture per-iteration means.
 
@@ -960,6 +1008,10 @@ def _run_mice_with_history(
     bounds : dict of str to tuple of float, optional
         Inclusive lower and upper bounds applied only to newly imputed numeric
         target values.
+    strict_mode : bool, default False
+        When true, a conditional model that cannot fit or predict raises
+        :class:`~missingly.exceptions.ImputationError`; when false it falls
+        back to the observed column mean and emits a :class:`UserWarning`.
 
     Returns
     -------
@@ -1012,8 +1064,13 @@ def _run_mice_with_history(
                     preds = rng.normal(predictive_mean, predictive_std)
                 else:
                     preds = est.predict(X_pred_rows)
-            except (ValueError, np.linalg.LinAlgError, NotFittedError):
-                preds = np.full(orig_missing.sum(), float(np.mean(y_train)))
+            except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
+                preds = _mice_model_failure(
+                    col,
+                    exc,
+                    strict_mode,
+                    np.full(orig_missing.sum(), float(np.mean(y_train))),
+                )
 
             if bounds is not None and col in bounds:
                 lower, upper = bounds[col]
@@ -1155,6 +1212,7 @@ def _mice_impute_array(
     visit_sequence: Optional[List[str]],
     predictor_matrix: Optional[pd.DataFrame],
     bounds: Optional[Dict[str, Tuple[float, float]]],
+    strict_mode: bool,
 ) -> Tuple[np.ndarray, Dict[str, List[float]]]:
     """Run one MICE chain on the encoded, all-float working frame.
 
@@ -1176,6 +1234,9 @@ def _mice_impute_array(
         instead of sklearn's ``IterativeImputer``.
     visit_sequence, predictor_matrix, bounds
         Execution controls forwarded to the manual loop.
+    strict_mode : bool
+        Resolved strict-mode flag forwarded to the manual loop; when true a
+        conditional-model failure raises instead of falling back.
 
     Returns
     -------
@@ -1201,6 +1262,7 @@ def _mice_impute_array(
             visit_sequence=visit_sequence,
             predictor_matrix=predictor_matrix,
             bounds=bounds,
+            strict_mode=strict_mode,
         )
     imputer = IterativeImputer(
         estimator=base_estimator,
@@ -1614,6 +1676,7 @@ def impute_mice(
     predictor_matrix: Optional[pd.DataFrame] = None,
     where: Optional[pd.DataFrame] = None,
     bounds: Optional[Dict[str, Tuple[float, float]]] = None,
+    strict_mode: bool | None = None,
 ) -> Union[
     pd.DataFrame,
     List[pd.DataFrame],
@@ -1693,6 +1756,15 @@ def impute_mice(
     bounds : dict of column label to tuple of real number, optional
         Inclusive numeric bounds per target column. Bounds are applied only to
         newly imputed values and must use finite ascending limits.
+    strict_mode : bool or None, default None
+        If ``True``, a conditional model that cannot fit or predict raises
+        :class:`~missingly.exceptions.ImputationError` instead of falling back
+        to the observed column mean. If ``False``, the fallback is used and a
+        :class:`UserWarning` names the affected column. ``None`` uses
+        :attr:`missingly.config.strict_mode`. This governs the manual FCS loop
+        (``return_history`` / ``return_result`` / execution controls); the
+        default sklearn ``IterativeImputer`` path propagates estimator
+        failures in every case. Values must be exactly ``True`` or ``False``.
 
     Returns
     -------
@@ -1704,6 +1776,11 @@ def impute_mice(
     ------
     InvalidSeedError
         If ``random_state`` is not an accepted seed type.
+    ConfigurationError
+        If ``strict_mode`` is not exactly ``True`` or ``False``.
+    ImputationError
+        If ``strict_mode`` is enabled and a conditional model in the manual
+        FCS loop cannot fit or predict.
     TypeError
         If *df* is not a :class:`pandas.DataFrame`.
     ValueError
@@ -1762,6 +1839,7 @@ def impute_mice(
     validate_dataframe(df, param="df")
     validate_positive_int(n_imputations, param="n_imputations")
     validate_positive_int(max_iter, param="max_iter")
+    effective_strict = _resolve_strict_mode(strict_mode)
     n_imputations = int(n_imputations)
     max_iter = int(max_iter)
     base_seed = as_base_seed(random_state)
@@ -1848,6 +1926,7 @@ def impute_mice(
             visit_sequence,
             predictor_matrix,
             bounds,
+            effective_strict,
         )
         df_imputed = pd.DataFrame(
             imputed_array, index=df_norm.index, columns=df_work.columns
