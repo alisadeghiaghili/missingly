@@ -77,6 +77,23 @@ def test_impute_pmm_single_numeric_feature_samples_an_observed_donor(
     pd.testing.assert_frame_equal(frame, original)
 
 
+def test_impute_pmm_different_seeds_give_different_imputations() -> None:
+    """W-28: PMM samples donors through the RNG, so with many holes two
+    different seeds must give different imputations.  A mutation that
+    ignores ``random_state`` or pins the donor would make them identical;
+    20 missing rows keep this from being a coin flip.
+    """
+    age = np.arange(40, dtype=float)
+    income = age * 10.0 + 100.0
+    income = np.where(np.arange(40) % 2 == 0, np.nan, income)
+    frame = pd.DataFrame({"age": age, "income": income})
+
+    r1 = impute_pmm(frame, random_state=1, n_nearest_donors=3)
+    r2 = impute_pmm(frame, random_state=2, n_nearest_donors=3)
+
+    assert not r1["income"].equals(r2["income"])
+
+
 @pytest.mark.parametrize(
     ("frame", "column"),
     [
