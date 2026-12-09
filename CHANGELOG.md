@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The model-based imputers — `impute_knn`, `impute_mice`, `impute_rf` and
+  `impute_gb` — now preserve the input column order. They previously returned
+  the numeric columns first (the legacy encoding-based layout), which was
+  inconsistent with `impute_mean` / `impute_median` / `impute_mode`,
+  `impute_knn(metric="mixed")`, `impute_polyreg` and `impute_polr`, all of
+  which already kept the input order. The v1 column-order characterisation
+  test is updated to the restored input-order behaviour (W-06 / WP-21).
 - Ruff lint configuration aligned with the SonarQube rule families (`E`, `W`,
   `F`, `B`, `BLE`, `S`, `N`, `C90`, `PL`, `SIM`, `ERA`, `UP`, `RUF`, `NPY`, `PD`,
   `PT`, `TRY`, `RET`, `ARG`, `ISC`, `DTZ`, `PGH`) with `max-complexity = 15`,

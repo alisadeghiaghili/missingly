@@ -1,11 +1,9 @@
-"""Characterisation of v1 behaviour that WP-04 must not change.
+"""Characterisation of column order and dtype-warning behaviour.
 
-The expected column orders were recorded by running the code of
-``fix/pyproject-regression`` (before the dtype layer) on mixed frames.
-The model-based imputers return the numeric columns first and every other
-column after them; ``impute_knn(metric="mixed")`` and the simple imputers keep
-the input order.  Restoring the input order everywhere is WP-21 (F-016); here
-no new order may be introduced.
+WP-21 (W-06) restored input column order: every imputer — including the
+model-based ones (knn, mice, rf, gb) that historically returned the numeric
+columns first — now keeps the input (insertion) order of the mixed frame
+asserted below.
 
 Inputs the base code processed without error and that now meet an
 unsupported dtype must first emit a ``FutureWarning`` and keep the old result
@@ -67,17 +65,21 @@ _MODEL = ["knn", "mice", "mice_hist", "rf", "gb"]
 
 
 def _expected() -> List[Tuple[str, str, List[str]]]:
+    # WP-21 (W-06): the model-based imputers (_MODEL) now also preserve the
+    # input column order instead of the legacy numeric-first layout.  Coverage
+    # is unchanged from the v1 characterisation; only _MODEL's expected order
+    # flips.  knn_mixed / polyreg / polr already kept the input order.
     rows: List[Tuple[str, str, List[str]]] = []
-    layouts = {
-        "dt_full_mid": (["x", "k", "s", "when"], ["s", "when", "x", "k"]),
-        "dt_full_first": (["x", "y", "when"], ["when", "x", "y"]),
-        "bool_full": (["x", "y", "s", "flag"], ["s", "flag", "x", "y"]),
+    input_orders = {
+        "dt_full_mid": ["s", "when", "x", "k"],
+        "dt_full_first": ["when", "x", "y"],
+        "bool_full": ["s", "flag", "x", "y"],
     }
-    for frame, (numeric_first, original) in layouts.items():
-        rows += [(frame, name, numeric_first) for name in _MODEL]
-        rows += [(frame, name, original) for name in ("knn_mixed", "polyreg", "polr")]
+    for frame, order in input_orders.items():
+        rows += [(frame, name, order) for name in _MODEL]
+        rows += [(frame, name, order) for name in ("knn_mixed", "polyreg", "polr")]
     for frame in ("dt_na", "dttz_na"):
-        rows += [(frame, name, ["x", "y", "when"]) for name in _MODEL]
+        rows += [(frame, name, ["x", "when", "y"]) for name in _MODEL]
         rows.append((frame, "knn_mixed", ["x", "when", "y"]))
     rows += [("dt_na", name, ["x", "when", "y"]) for name in ("polyreg", "polr")]
     return rows
@@ -87,7 +89,7 @@ def _expected() -> List[Tuple[str, str, List[str]]]:
     ("frame_name", "imputer", "columns"),
     [pytest.param(*row, id=f"{row[0]}-{row[1]}") for row in _expected()],
 )
-def test_column_order_matches_the_v1_base_code(frame_name, imputer, columns) -> None:
+def test_column_order_preserves_input_order(frame_name, imputer, columns) -> None:
     frame = _frames()[frame_name]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
