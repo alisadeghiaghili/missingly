@@ -55,6 +55,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "col_pct_bar":             "Distribution",
         "col_dtype":               "Type",
         "col_severity":            "Severity",
+        "col_row_index":           "Row",
         # Summary stats table
         "stat_key":                "Statistic",
         "stat_value":              "Value",
@@ -96,6 +97,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "col_pct_bar":             "\u062a\u0648\u0632\u06cc\u0639",
         "col_dtype":               "\u0646\u0648\u0639",
         "col_severity":            "\u0634\u062f\u062a",
+        "col_row_index":           "\u0631\u062f\u06cc\u0641",
         "stat_key":                "\u0622\u0645\u0627\u0631",
         "stat_value":              "\u0645\u0642\u062f\u0627\u0631",
         "stat_total_cells":        "\u06a9\u0644 \u062e\u0627\u0646\u0647\u0647\u0627",
@@ -133,6 +135,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "col_pct_bar":             "Verteilung",
         "col_dtype":               "Typ",
         "col_severity":            "Schweregrad",
+        "col_row_index":           "Zeile",
         "stat_key":                "Statistik",
         "stat_value":              "Wert",
         "stat_total_cells":        "Zellen gesamt",
@@ -188,6 +191,7 @@ def _safe_plot(plot_fn, df: pd.DataFrame, **kwargs) -> Optional[str]:
     - ``RuntimeError``: matplotlib backend or rendering failure.
     - ``MemoryError``: frame too large to render.
     """
+    figures_before = set(plt.get_fignums())
     try:
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message=".*set_bad.*")
@@ -216,7 +220,10 @@ def _safe_plot(plot_fn, df: pd.DataFrame, **kwargs) -> Optional[str]:
         warnings.warn(
             f"Plot {plot_fn.__name__!r} failed: {exc}", UserWarning, stacklevel=2
         )
-        plt.close("all")
+        # Close only the figures this call created; never the caller's.
+        for fig_num in plt.get_fignums():
+            if fig_num not in figures_before:
+                plt.close(fig_num)
         return None
 
 
@@ -505,7 +512,13 @@ def create_report(
             mcar_info = _mcar_interpretation(
                 mcar_result["p_value"], overall_pct, lang=language
             )
-        except (ValueError, TypeError, np.linalg.LinAlgError, ArithmeticError) as exc:
+        except (
+            ValueError,
+            TypeError,
+            np.linalg.LinAlgError,
+            ArithmeticError,
+            RuntimeError,
+        ) as exc:
             warnings.warn(f"MCAR test failed: {exc}", UserWarning, stacklevel=2)
 
     matrix_plot  = _safe_plot(matrix,   df_analysis)
