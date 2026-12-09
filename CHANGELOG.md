@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The package now passes `mypy` cleanly under default settings (0 errors
+  across 32 modules). The fixes are type-level only — explicit integer-dtype
+  index arrays (numpy defaults an empty list to float64, which `np.ix_`
+  rejects), a loop variable that can no longer be `None` where it is
+  subtracted, and precise casts/annotations — with no runtime behaviour
+  change. Strict-mode typing remains a separate, larger effort (W-25).
 - Removed an unreachable branch in the KNN transformer: the inductive
   imputer rejects `metric="mixed"` in `fit`, so the dead mixed-metric branch
   and its unused `_knn_train_df_` attribute could never run (W-18).
