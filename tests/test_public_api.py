@@ -7,6 +7,8 @@ Checks:
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -163,6 +165,21 @@ def test_miss_as_feature_emits_future_warning():
     df = pd.DataFrame({"a": [1.0, np.nan, 3.0], "b": [np.nan, 2.0, 3.0]})
     with pytest.warns(FutureWarning, match="experimental / legacy"):
         missingly.miss_as_feature(df=df)
+
+
+def test_legacy_alias_emits_single_future_warning():
+    """W-18: a deprecated alias must warn exactly once, not twice.
+
+    ``__init__`` re-wrapped functions that their source modules already
+    decorate with ``@deprecated_api``, so every call emitted the same
+    FutureWarning twice.
+    """
+    df = pd.DataFrame({"a": [1.0, np.nan, 3.0], "b": [np.nan, 2.0, 3.0]})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        missingly.pattern_monotone_test(df)
+    future = [w for w in caught if issubclass(w.category, FutureWarning)]
+    assert len(future) == 1
 
 
 # ---------------------------------------------------------------------------
