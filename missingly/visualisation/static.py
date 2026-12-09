@@ -1105,7 +1105,7 @@ def upset(
         total_rows = float(len(df))
         for x_pos, value in zip(x_positions, intersection_values):
             intersections_ax.text(
-                x_pos,
+                float(x_pos),
                 value,
                 f"{100 * value / total_rows:.1f}%",
                 ha="center",

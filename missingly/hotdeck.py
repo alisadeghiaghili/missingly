@@ -301,7 +301,9 @@ def _weighted_donor_rows(
     np.ndarray of int
         Donor row (position in the frame) for each missing row, in order.
     """
-    feat_idx = [j for j in range(matrix.shape[1]) if j != target_idx]
+    feat_idx = np.asarray(
+        [j for j in range(matrix.shape[1]) if j != target_idx], dtype=np.intp
+    )
     donors = matrix[np.ix_(donor_rows, feat_idx)].astype(object)
     feat_is_num = col_is_numeric[feat_idx]
     feat_ranges = col_ranges[feat_idx]

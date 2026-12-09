@@ -28,7 +28,7 @@ Section 5.1 — ``with.mids``.  https://stefvanbuuren.name/fimd/
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
 import numpy as np
 import pandas as pd
@@ -157,7 +157,11 @@ def mi_fit(
             f"mi_fit: n_imputations must be >= 2 for pooling; got {n_imputations}."
         )
     kwargs = dict(impute_kwargs or {})
-    dfs = impute_mice(df, n_imputations=n_imputations, **kwargs)
+    # n_imputations >= 2 and no return_history/return_result => a list of
+    # completed DataFrames; impute_mice's annotated return is a wide union.
+    dfs = cast(
+        list[pd.DataFrame], impute_mice(df, n_imputations=n_imputations, **kwargs)
+    )
     models = mi_with(dfs, model_fn)
     return dfs, models
 

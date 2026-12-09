@@ -1,7 +1,7 @@
 """Missing data simulation utilities."""
 
 from __future__ import annotations
-from typing import Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 import warnings
 
 import numpy as np
@@ -474,7 +474,7 @@ def simulate_mixed(
     ):
         raise _invalid_seed(random_state)
 
-    _sim_dispatch = {
+    _sim_dispatch: dict[str, Callable[..., Any]] = {
         "mcar": _simulate_mcar_raw,
         "mar": _simulate_mar_raw,
         "mnar": _simulate_mnar_raw,

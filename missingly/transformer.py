@@ -848,7 +848,8 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
                 continue
 
             feature_idx = [col_index[c] for c in X.columns if c != col]
-            X_train = X_enc[np.ix_(np.where(train_mask)[0], feature_idx)]
+            feature_ix = np.asarray(feature_idx, dtype=np.intp)
+            X_train = X_enc[np.ix_(np.where(train_mask)[0], feature_ix)]
 
             if self.strategy == "gb":
                 X_train = _fill_nan_with_col_means(X_train)
@@ -1235,7 +1236,8 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
                 continue
 
             feature_idx = [col_index[c] for c in X.columns if c != col]
-            X_pred = X_enc[np.ix_(np.where(missing_mask)[0], feature_idx)]
+            feature_ix = np.asarray(feature_idx, dtype=np.intp)
+            X_pred = X_enc[np.ix_(np.where(missing_mask)[0], feature_ix)]
 
             if is_gb:
                 X_pred = self._fill_tree_features_from_training(X_pred, feature_idx)

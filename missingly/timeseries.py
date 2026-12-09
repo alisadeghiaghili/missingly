@@ -90,7 +90,7 @@ def _gaps_for_column(
     gaps: List[dict] = []
     in_gap = False
     gap_start = None
-    gap_start_pos = None
+    gap_start_pos = 0
     index_vals = series.index
 
     for pos, (idx, is_null) in enumerate(zip(index_vals, null_mask)):
