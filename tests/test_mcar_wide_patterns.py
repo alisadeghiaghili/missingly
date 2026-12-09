@@ -40,3 +40,22 @@ def test_mcar_test_wide_frame_p_value_is_finite():
     # A sane chi-square/df/p-value rather than a degenerate merged-pattern result.
     assert result["df"] >= 0
     assert 0.0 <= result["p_value"] <= 1.0
+
+
+def test_mcar_test_converges_on_large_scale_data():
+    """W-12: the EM tolerance must be reachable on large-scale (dollar) data.
+
+    Observed-data EM used a purely absolute convergence tolerance.  For
+    large-magnitude parameters (income ~1e6, variance ~1e10) the float64 noise
+    floor of the parameter change (~1e-6) sits above any small absolute tol, so
+    EM spun to ``max_iter`` and ``mcar_test`` raised ``RuntimeError`` on
+    ordinary dollar-scale data.  The effective tolerance is now raised to the
+    noise floor so convergence stays reachable.
+    """
+    rng = np.random.default_rng(0)
+    n, d = 120, 5
+    data = rng.normal(loc=1e6, scale=1e5, size=(n, d))
+    df = pd.DataFrame(data, columns=[f"c{i}" for i in range(d)])
+    df.iloc[rng.choice(n, 25, replace=False), 0] = np.nan
+    result = mcar_test(df)  # must converge, not raise RuntimeError
+    assert 0.0 <= result["p_value"] <= 1.0
