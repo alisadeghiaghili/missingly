@@ -879,7 +879,7 @@ def _impute_column_by_column(
             df_result.loc[missing_mask, col] = preds
 
     decoded = _decode(df_result, cat_cols, encoder, cat_dtypes)
-    return restore_dtypes(decoded, normalized)
+    return restore_dtypes(decoded, normalized, input_order=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1625,7 +1625,7 @@ def impute_knn(
         imputed_array, index=df.index, columns=df_work.columns
     )
     decoded = _decode(df_imputed, cat_cols, encoder, cat_dtypes)
-    return restore_dtypes(decoded, normalized)
+    return restore_dtypes(decoded, normalized, input_order=True)
 
 
 def _is_real_number(value: Any) -> bool:
@@ -1934,7 +1934,7 @@ def impute_mice(
         decoded = _fill_categorical_gaps(
             _decode(df_imputed, cat_cols, encoder, cat_dtypes), cat_cols, df_norm
         )
-        result = restore_dtypes(decoded, normalized)
+        result = restore_dtypes(decoded, normalized, input_order=True)
         if return_result:
             result = result.loc[:, list(df_norm.columns)]
         if retained_missing_mask.any(axis=None):
