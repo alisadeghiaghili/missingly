@@ -488,6 +488,46 @@ def _em_mle_estimation(data, max_iter=500, tol=1e-7, ridge=1e-8):
     )
 
 
+def _missing_pattern_codes(r: np.ndarray, d: int) -> np.ndarray:
+    """Encode each row's missing-data pattern as a distinct integer key.
+
+    ``r`` is a 0/1 missingness indicator matrix of shape ``(n, d)``.  The
+    encoding sums ``2 ** j`` over the missing columns ``j`` (plus one, so the
+    all-present pattern is not zero).  ``int64`` powers wrap at ``2 ** 63``, so
+    for 63 or more columns the high bits collapse to zero/negative values and
+    distinct patterns silently merge — corrupting the pattern count, the
+    chi-square statistic and the degrees of freedom.  Wide frames therefore use
+    arbitrary-precision Python ints (``object`` dtype) to keep the encoding
+    injective; the EM loop in :func:`mcar_test` is ``O(d^2)`` per row regardless,
+    so this is not the bottleneck.
+
+    Parameters
+    ----------
+    r : np.ndarray
+        0/1 missingness indicator matrix, shape ``(n, d)``.
+    d : int
+        Number of columns.
+
+    Returns
+    -------
+    np.ndarray
+        1-based pattern key per row; ``int64`` for ``d < 63``, else ``object``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> r = np.array([[0, 0], [0, 1], [1, 0]])
+    >>> _missing_pattern_codes(r, 2).tolist()
+    [1, 3, 2]
+    """
+    int64_safe_col_limit = 63
+    if d < int64_safe_col_limit:
+        powers_of_2 = 2 ** np.arange(d)
+    else:
+        powers_of_2 = np.array([1 << j for j in range(d)], dtype=object)
+    return r.dot(powers_of_2) + 1
+
+
 def mcar_test(
     X: pd.DataFrame,
     max_iter: int = 500,
@@ -585,8 +625,7 @@ def mcar_test(
 
     r = np.isnan(data_np).astype(int)
     nmis = r.sum(axis=0)
-    powers_of_2: np.ndarray = 2 ** np.arange(d)
-    mdp = r.dot(powers_of_2) + 1
+    mdp = _missing_pattern_codes(r, d)
 
     df_wp = pd.DataFrame(data_np.copy(), columns=X.columns)
     df_wp["MisPat"] = mdp
