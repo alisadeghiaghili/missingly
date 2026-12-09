@@ -50,6 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `create_report` no longer crashes when Little's MCAR test's observed-data EM
+  fails to converge: the `RuntimeError` it raises is now caught (like the other
+  numeric failures) and degraded to a `UserWarning`, so the report is still
+  produced. `_safe_plot` no longer calls `plt.close("all")` on a plot failure —
+  it now closes only the figures that call created, leaving any figures the
+  caller had open untouched. The Top-10-rows table header now renders: the
+  missing `col_row_index` label was added to the English, Persian, and German
+  translations (previously every report showed an empty `<th>` there).
 - `impute_logreg`, `impute_polyreg`, and `impute_polr` no longer leave NaN in
   columns outside their narrow target type *silently* (F-104 / W-04). Those
   columns are still used as predictors and returned as-is — the single-target
