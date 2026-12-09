@@ -155,6 +155,14 @@ def test_canonical_json_rejects_unstable_custom_values():
         _canonical_json(object())
 
 
+def test_canonical_json_encodes_list_nonstring_mapping_and_missing_array():
+    """Lists, non-string-key mappings, and 0-d missing arrays each canonicalize
+    to their documented provenance form (W-26 branch coverage)."""
+    assert _canonical_json([1, 2, 3]) == [1, 2, 3]
+    assert _canonical_json({2: "b", 1: "a"}) == {"__mapping__": [[1, "a"], [2, "b"]]}
+    assert _canonical_json(np.array(np.nan)) == {"__missing__": True}
+
+
 def test_analysis_provenance_rejects_blank_operation(mixed_frame):
     """Replay manifests require a meaningful operation identity."""
     with pytest.raises(ValueError, match="must not be empty"):
