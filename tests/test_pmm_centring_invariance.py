@@ -3,30 +3,23 @@
 ``impute_pmm`` fills missing values by copying observed donor values, so which
 donor is chosen must not depend on an arbitrary affine re-parameterisation of
 the predictor (e.g. centring it).  The audit flagged this as an *unverified*
-critical (F-003); it is now reproduced and pinned here as the red test for the
-fix.
+critical (F-003); it was reproduced and pinned here as the red test, then
+fixed: recipients and donors are now scored with the *same* posterior
+coefficient draw (the R mice convention), the intercept cancels in the
+distance, and donor selection is origin-invariant.  These tests now pin the
+fixed behaviour.
 
-The bug: the recipient score mixes a posterior-drawn slope with a *fixed*
-intercept (``X_miss @ coef_draw + model.intercept_``), while donor scores are
-point predictions.  Centring the predictor shifts the recipient score by the
-random term ``mean @ (coef_ - coef_draw)``, changing donor selection and thus
-the imputed values.
+The former bug: the recipient score mixed a posterior-drawn slope with a
+*fixed* intercept (``X_miss @ coef_draw + model.intercept_``), while donor
+scores were point predictions.  Centring the predictor shifted the recipient
+score by the random term ``mean @ (coef_ - coef_draw)``, changing donor
+selection and thus the imputed values.
 """
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from missingly.impute import impute_pmm
-
-# F-003 is a confirmed critical (centring-dependent PMM).  These tests are the
-# red phase of W-05; strict=True so that once the fix lands the XPASS forces
-# removal of this marker.  Tracked in
-# engineering-docs/missingly/docs/PLAN-2026-12-execution-worklist.md (W-05).
-_F003 = pytest.mark.xfail(
-    reason="F-003: PMM depends on predictor centring; fix tracked in W-05",
-    strict=True,
-)
 
 
 def _frame() -> pd.DataFrame:
@@ -39,7 +32,6 @@ def _frame() -> pd.DataFrame:
     return frame
 
 
-@_F003
 def test_pmm_imputed_values_are_centring_invariant():
     base = _frame()
     centred = base.copy()
@@ -57,7 +49,6 @@ def test_pmm_imputed_values_are_centring_invariant():
     )
 
 
-@_F003
 def test_pmm_imputed_values_are_shift_invariant_for_predictor():
     # A constant shift (not just centring) must also leave the imputed values
     # unchanged, since they are copies of observed y.
