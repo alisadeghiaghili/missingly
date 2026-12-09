@@ -91,6 +91,23 @@ class TestHotdeckRandom:
         r2 = impute_hotdeck_random(mixed_df, random_state=99)
         pd.testing.assert_frame_equal(r1, r2)
 
+    def test_different_seeds_give_different_imputations(self):
+        """W-28: random hot-deck must actually consume the RNG.  Two
+        different seeds have to give different imputations on a frame with
+        many holes (60 distinct observed values, 60 missing); a mutation
+        that pins the donor to the first observed row, or ignores
+        ``random_state``, makes the two runs identical and is caught here.
+        """
+        gen = np.random.default_rng(0)
+        values = gen.uniform(0.0, 100.0, 60)
+        x = np.full(120, np.nan)
+        x[::2] = values
+        df = pd.DataFrame({"x": x})
+        missing = df["x"].isna()
+        r1 = impute_hotdeck_random(df, random_state=1)
+        r2 = impute_hotdeck_random(df, random_state=2)
+        assert not r1.loc[missing, "x"].equals(r2.loc[missing, "x"])
+
     def test_returns_dataframe(self, mixed_df):
         assert isinstance(impute_hotdeck_random(mixed_df), pd.DataFrame)
 
