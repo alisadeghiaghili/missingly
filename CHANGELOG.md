@@ -50,6 +50,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Little's MCAR test (`mcar_test`) no longer raises `RuntimeError` on
+  large-magnitude data such as dollar-scale income. Its observed-data EM used a
+  purely absolute convergence tolerance, but for large parameters the float64
+  noise floor of the parameter change — dominated by the cancellation in
+  `expected_cross/n - outer(mu, mu)`, i.e. about `eps * mu^2` — exceeds any
+  small absolute tolerance, so EM spun to `max_iter` without converging. The
+  effective tolerance is now raised to a safety multiple of that noise floor;
+  for ordinary-scale parameters the floor stays far below the tolerance, so
+  convergence behaviour and the fitted moments are unchanged and the frozen R
+  naniar oracle match is preserved (W-12).
 - `compare_imputations` now masks and evaluates rows by *position* instead of by
   index label. With a duplicated index, the old label-based `.loc` masking
   blanked every row sharing a sampled label — over-masking beyond `mask_frac`

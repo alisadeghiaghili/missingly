@@ -400,6 +400,12 @@ def miss_summary(
 # Section 2 — Statistical tests (from stats.py)
 # ===========================================================================
 
+# Safety factor for the float64 noise-floor tolerance in observed-data EM (see
+# _em_mle_estimation): the effective convergence tolerance is raised to this
+# multiple of eps * parameter-magnitude only when that floor exceeds tol.
+_EM_NOISE_FLOOR_FACTOR = 10.0
+
+
 def _em_mle_estimation(data, max_iter=500, tol=1e-7, ridge=1e-8):
     """Estimate multivariate-normal moments with observed-data EM.
 
@@ -414,7 +420,11 @@ def _em_mle_estimation(data, max_iter=500, tol=1e-7, ridge=1e-8):
     max_iter : int
         Maximum EM iterations.
     tol : float
-        Maximum absolute parameter change required for convergence.
+        Maximum absolute parameter change required for convergence.  For
+        large-magnitude parameters the float64 noise floor of the change can
+        exceed this value, so the effective tolerance is raised to a safety
+        multiple of ``eps * parameter magnitude`` to keep convergence reachable
+        (see the module constant ``_EM_NOISE_FLOOR_FACTOR``).
     ridge : float
         Non-negative diagonal stabilizer for conditional covariance solves.
 
@@ -478,8 +488,25 @@ def _em_mle_estimation(data, max_iter=500, tol=1e-7, ridge=1e-8):
             float(np.max(np.abs(new_mu - mu_hat))),
             float(np.max(np.abs(new_sigma - sigma_hat))),
         )
+        # A purely absolute tolerance is unreachable on large-scale data: the
+        # float64 noise floor of the parameter change is set by the catastrophic
+        # cancellation in new_sigma = expected_cross/n - outer(new_mu, new_mu),
+        # whose terms are ~mu^2.  For dollar-scale income (mu ~1e6) that floor
+        # is ~eps*mu^2 ~1e-4, above any small absolute tol, so EM would spin to
+        # max_iter and raise.  Raise the effective tolerance to a safety
+        # multiple of that floor; for ordinary-scale parameters the floor stays
+        # far below tol and the convergence behaviour (and fitted moments) are
+        # unchanged, which keeps the frozen R naniar oracle match intact.
+        param_scale = max(
+            float(np.max(np.abs(new_mu))) ** 2,
+            float(np.max(np.abs(new_sigma))),
+            1.0,
+        )
+        effective_tol = max(
+            tol, _EM_NOISE_FLOOR_FACTOR * np.finfo(float).eps * param_scale
+        )
         mu_hat, sigma_hat = new_mu, new_sigma
-        if change <= tol:
+        if change <= effective_tol:
             return mu_hat, sigma_hat, iteration
 
     raise RuntimeError(
@@ -549,7 +576,10 @@ def mcar_test(
     max_iter : int, default 500
         Maximum EM iterations.
     tol : float, default 1e-7
-        Maximum absolute EM parameter change required for convergence.
+        Maximum absolute EM parameter change required for convergence.  On
+        large-magnitude data the float64 noise floor can exceed this, so the
+        effective tolerance is raised to keep convergence reachable; ordinary
+        scales are unaffected.
     ridge : float, default 1e-8
         Non-negative diagonal stabilizer used only for conditional covariance
         solves. A positive value changes the numerical approximation.
