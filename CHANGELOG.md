@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed dead code: an unused internal MICE history-tracking estimator
+  wrapper (superseded by the manual iteration loop) and its now-unused
+  `sklearn.base` imports. Lint debt dropped accordingly (W-18).
 - The model-based imputers — `impute_knn`, `impute_mice`, `impute_rf` and
   `impute_gb` — now preserve the input column order. They previously returned
   the numeric columns first (the legacy encoding-based layout), which was
