@@ -1726,6 +1726,16 @@ def impute_mice(
         predictive draws. Histories therefore preserve between-chain
         stochasticity and are suitable for diagnostic use; they are still not
         proof that the imputation model or missing-data assumptions are valid.
+
+        .. note::
+            ``return_history=True`` (like ``return_result=True``) captures
+            per-iteration means by running the manual iteration-by-iteration
+            FCS loop rather than the default engine.  These are independent
+            implementations, so a fixed ``random_state`` does **not** guarantee
+            identical imputed values between ``impute_mice(df, random_state=s)``
+            and ``impute_mice(df, random_state=s, return_history=True)[0]``.
+            When reproducibility across call styles matters, use one style
+            consistently.
     return_result : bool, default False
         Return an immutable :class:`~missingly.mi_contracts.ImputationResult`
         containing the original mask, chain seeds, completed datasets, and

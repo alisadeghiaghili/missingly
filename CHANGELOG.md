@@ -57,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `impute_mice` no longer switches engines silently. `return_history=True`
+  (and `return_result=True`) records per-iteration means through a manual
+  iteration-by-iteration FCS loop rather than the default engine; the two are
+  independent implementations, so a fixed `random_state` can yield different
+  imputed values across call styles. The `return_history` docstring now
+  documents this explicitly (W-07).
 - `shadow_long` no longer corrupts its output for DataFrames with duplicate
   index labels. Its per-cell `df.loc[idx, col]` loop returned a *Series* (not a
   scalar) for a duplicated label, placing Series objects into the `value` and
