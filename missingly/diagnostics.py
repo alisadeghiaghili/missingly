@@ -701,7 +701,7 @@ def mcar_test(
 
     p_val = np.nan if df_val <= 0 else float(1 - chi2.cdf(d2, df_val))
     amount_missing = pd.DataFrame(
-        [nmis, nmis / n],
+        [nmis, nmis / n * 100],
         index=["Number Missing", "Percent Missing"],
         columns=X.columns,
     )
@@ -1008,8 +1008,12 @@ def diagnose_missing(
         "df": None,
         "p_value": None,
         "missing_patterns": None,
-        "amount_missing": df.isnull().agg(["sum", "mean"]).rename(
-            index={"sum": "Number Missing", "mean": "Percent Missing"}
+        "amount_missing": (
+            df.isnull()
+            .agg(["sum", "mean"])
+            # scale the mean row x100 so "Percent Missing" reads 0-100
+            .mul(pd.Series([1.0, 100.0], index=["sum", "mean"]), axis=0)
+            .rename(index={"sum": "Number Missing", "mean": "Percent Missing"})
         ),
     }
     mcar_test_error: Optional[str] = None
