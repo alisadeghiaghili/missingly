@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Visualisation functions no longer drop data silently. `vis_parallel_coords`
+  now warns when it skips rows with fewer than two valid numeric values (a
+  line needs two points), and `vis_miss_fct` / `vis_miss_by_group` now warn
+  when rows have a missing group label, which pandas cannot facet or group and
+  previously vanished without notice (W-17).
 - The German and Persian READMEs now show the correct **BUSL-1.1** license
   (badge and notice) instead of Apache 2.0, matching the English README and
   the project's actual license. The English README's stale

@@ -188,6 +188,40 @@ def test_vis_parallel_coords(sample_df):
     assert isinstance(ax, plt.Axes)
 
 
+def test_vis_parallel_coords_warns_on_unplotable_rows():
+    """W-17: rows with fewer than two valid numeric values cannot be drawn as
+    a line; the skip is reported instead of silent."""
+    plt.close('all')
+    df = pd.DataFrame({
+        'x': [1.0, np.nan, 3.0],
+        'y': [np.nan, np.nan, 6.0],
+        'z': [1.0, 2.0, 3.0],
+    })
+    with pytest.warns(UserWarning, match="skipped 1 row"):
+        visualise.vis_parallel_coords(df)
+    plt.close('all')
+
+
+def test_vis_miss_fct_warns_on_missing_group_label():
+    """W-17: a missing group label matches no facet, so those rows are
+    reported rather than silently dropped."""
+    plt.close('all')
+    df = pd.DataFrame({'g': ['a', 'b', np.nan], 'x': [1.0, 2.0, 3.0]})
+    with pytest.warns(UserWarning, match="missing 'g'"):
+        visualise.vis_miss_fct(df, 'g')
+    plt.close('all')
+
+
+def test_vis_miss_by_group_warns_on_missing_group_label():
+    """W-17: pandas groupby drops missing keys, so those rows are reported as
+    excluded rather than silently dropped."""
+    plt.close('all')
+    df = pd.DataFrame({'g': ['a', 'b', np.nan], 'x': [1.0, 2.0, 3.0]})
+    with pytest.warns(UserWarning, match="missing 'g'"):
+        visualise.vis_miss_by_group(df, 'g')
+    plt.close('all')
+
+
 def test_dendrogram(sample_df):
     plt.close('all')
     ax = visualise.dendrogram(sample_df, missing_values=[-99])

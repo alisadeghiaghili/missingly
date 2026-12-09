@@ -2144,6 +2144,15 @@ def vis_miss_fct(
     >>> ax = vis_miss_fct(frame, "g")
     """
     df = _apply_sentinels(df, missing_values)
+    n_nan_fct = int(df[fct].isna().sum())
+    if n_nan_fct:
+        warnings.warn(
+            f"vis_miss_fct: {n_nan_fct} row(s) have a missing '{fct}' value "
+            "and are not shown in any facet (a missing group label matches "
+            "no group).",
+            UserWarning,
+            stacklevel=2,
+        )
     groups = df[fct].unique()
     n_groups = len(groups)
     data_cols = [c for c in df.columns if c != fct]
@@ -2224,6 +2233,15 @@ def vis_miss_by_group(
     """
     df = _apply_sentinels(df, missing_values)
     data_cols = [c for c in df.columns if c != group_col]
+    n_nan_grp = int(df[group_col].isna().sum())
+    if n_nan_grp:
+        warnings.warn(
+            f"vis_miss_by_group: {n_nan_grp} row(s) have a missing "
+            f"'{group_col}' value and are excluded from the heatmap (pandas "
+            "groupby drops missing keys).",
+            UserWarning,
+            stacklevel=2,
+        )
     pct = df.groupby(group_col)[data_cols].apply(lambda g: g.isnull().mean() * 100)
 
     n_grp, n_col = pct.shape
@@ -2635,13 +2653,23 @@ def vis_parallel_coords(
         fig, ax_ = plt.subplots(figsize=figsize, constrained_layout=True)
 
     xs = np.arange(n_cols)
+    n_skipped = 0
     for idx in range(len(norm)):
         row = norm.iloc[idx].values
         valid = ~np.isnan(row)
         if valid.sum() < 2:
+            n_skipped += 1
             continue
         color = color_missing if has_missing.iloc[idx] else color_complete
         ax_.plot(xs[valid], row[valid], color=color, alpha=alpha, linewidth=0.8)
+    if n_skipped:
+        warnings.warn(
+            f"vis_parallel_coords: skipped {n_skipped} row(s) with fewer than "
+            "two valid numeric values; a parallel-coordinates line needs at "
+            "least two points.",
+            UserWarning,
+            stacklevel=2,
+        )
 
     col_labels = _rtl_safe_labels(list(num_df.columns), ax=ax_)
     ax_.set_xticks(xs)
