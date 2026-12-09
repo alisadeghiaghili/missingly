@@ -7,6 +7,8 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from ._validation import _invalid_seed
+
 _VALID_TAILS = ("upper", "lower")
 # Odds weights (beyond-threshold side, other side) of the two-group models.
 _MAR_WEIGHTS = (2.0, 0.5)
@@ -348,7 +350,8 @@ def simulate_mnar(
     Raises
     ------
     ValueError
-        If *tail* or *frac* is invalid, or *target_col* is not numeric.
+        If *df* already contains missing values, *tail* or *frac* is invalid,
+        or *target_col* is not numeric.
     KeyError
         If *target_col* is not in *df*.
 
@@ -366,8 +369,9 @@ def simulate_mnar(
     value belongs to (rank split at the median with fractional sharing of tied
     values, or strict comparison with *threshold*; see ``simulate_mar``).
     Because ``s_i`` depends on the value that is blanked, the data are MNAR.
-    The scale ``c`` is solved so the mean of ``p_i`` equals *frac*. Values
-    that are already missing get probability 0 and *frac* then refers to the
+    The scale ``c`` is solved so the mean of ``p_i`` equals *frac*. Within
+    ``simulate_mixed`` steps that run on a frame which already has NaNs,
+    already-missing cells get probability 0 and *frac* refers to the
     still-observed rows. bool columns are returned as nullable ``boolean`` so
     they can hold missing values.
 
@@ -379,6 +383,11 @@ def simulate_mnar(
     >>> bool(out["y"].isna().any())
     True
     """
+    if df.isnull().any().any():
+        raise ValueError(
+            "simulate_mnar expects a complete DataFrame (no existing missing values). "
+            "Fill or drop NaNs before calling this function."
+        )
     _check_tail_and_frac(tail, frac)
     if target_col not in df.columns:
         raise KeyError(f"target_col {target_col!r} not found in DataFrame.")
@@ -434,22 +443,36 @@ def simulate_mixed(
     Raises
     ------
     ValueError
-        If *df* already contains missing values, a mechanism is unknown, a MAR
-        step uses its own target as ``predictor_col``, or a step would blank
-        the ``predictor_col`` of a MAR step.
+        If *df* already contains missing values, a mechanism is unknown, a
+        step is missing its required keys, a MAR step uses its own target as
+        ``predictor_col``, a step would blank the ``predictor_col`` of a MAR
+        step, or a MAR driver / MNAR target is not numeric.
+    InvalidSeedError
+        If *random_state* is not ``None`` or a non-negative integer. Step
+        seeds are derived arithmetically (``random_state + i``), so
+        ``Generator``/``RandomState`` seeds and booleans are rejected here
+        even though the rest of the package accepts them elsewhere.
 
     Notes
     -----
     MAR and MNAR steps blank ``frac`` of the rows that are still observed in
     their target column, with the probabilities described in
     ``simulate_mar`` / ``simulate_mnar``. bool columns are returned as nullable ``boolean`` so they can hold missing
-    values.
+    values. Step *i* is seeded with ``random_state + i`` when *random_state*
+    is an integer; with ``random_state=None`` every step draws from OS
+    entropy and the whole mixture is not reproducible.
     """
     if df.isnull().any().any():
         raise ValueError(
             "simulate_mixed expects a complete DataFrame (no existing missing values). "
             "Fill or drop NaNs before calling this function."
         )
+    if random_state is not None and (
+        isinstance(random_state, bool)
+        or not isinstance(random_state, (int, np.integer))
+        or random_state < 0
+    ):
+        raise _invalid_seed(random_state)
 
     _sim_dispatch = {
         "mcar": _simulate_mcar_raw,
@@ -466,6 +489,15 @@ def simulate_mixed(
             raise ValueError(
                 f"unknown mechanism {mtype!r}. Choose from {sorted(_sim_dispatch)}."
             )
+        required_keys = {
+            "mar": ("target_col", "predictor_col"),
+            "mnar": ("target_col",),
+        }.get(mtype.lower(), ())
+        for key in required_keys:
+            if key not in spec:
+                raise ValueError(
+                    f"A {mtype.lower()} step requires a '{key}' key; got spec {spec!r}."
+                )
         if mtype.lower() == "mcar" and spec.get("columns") is None:
             spec["columns"] = [
                 c for c in _default_columns(df, None) if c not in drivers
@@ -532,11 +564,22 @@ def _simulate_mar_raw(
     frac: float = 0.1,
     *,
     target_col: str,
-    predictor_col: str,
+    predictor_col: Optional[str] = None,
     tail: str = "upper",
     threshold: Optional[float] = None,
     random_state: Optional[int] = None,
 ) -> pd.DataFrame:
+    if target_col not in df.columns:
+        raise ValueError(f"target_col {target_col!r} not found in DataFrame.")
+    if predictor_col is None:
+        raise ValueError(
+            "A MAR step requires a 'predictor_col': the missingness probability "
+            "of the target must be driven by an observed column."
+        )
+    if predictor_col not in df.columns:
+        raise ValueError(f"predictor_col {predictor_col!r} not found in DataFrame.")
+    if not pd.api.types.is_numeric_dtype(df[predictor_col]):
+        raise ValueError(f"predictor_col {predictor_col!r} must be numeric.")
     if predictor_col == target_col:
         raise ValueError(
             f"predictor_col must differ from target_col; got {predictor_col!r} for "
@@ -557,6 +600,12 @@ def _simulate_mnar_raw(
     tail: str = "upper",
     random_state: Optional[int] = None,
 ) -> pd.DataFrame:
+    if target_col not in df.columns:
+        raise ValueError(f"target_col {target_col!r} not found in DataFrame.")
+    if not pd.api.types.is_numeric_dtype(df[target_col]):
+        raise ValueError(
+            f"target_col {target_col!r} must be numeric for MNAR simulation."
+        )
     return _biased_missing(
         df, target_col, target_col, frac, tail, threshold, _MNAR_WEIGHTS, random_state
     )

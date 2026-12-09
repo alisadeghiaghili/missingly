@@ -65,6 +65,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ValueError`. MAR and MNAR masks for a fixed seed change (they violated the
   requested mechanism or rate); `simulate_mcar` masks are unchanged. The four
   duplicated blocks in `simulate.py` share one helper.
+- `simulate_mnar` now rejects an input frame that already contains missing
+  values, matching `simulate_mcar` / `simulate_mar` (previously it silently
+  accepted incomplete frames while its siblings raised). `simulate_mixed`
+  validates each step spec before dispatch: a missing `target_col` /
+  `predictor_col` key, a non-numeric MAR driver, or a non-numeric MNAR target
+  now raise a descriptive `ValueError` instead of producing a degenerate
+  (zero-missingness) mask or an opaque `TypeError`. `simulate_mixed` also
+  rejects a `random_state` that is not `None` or a non-negative integer with
+  `InvalidSeedError`, because step seeds are derived arithmetically
+  (`random_state + i`) and cannot accept `Generator` / `RandomState` / boolean
+  seeds (WP-20).
 - Added one internal dtype normalisation layer (`missingly._dtypes`) and routed
   the imputers in `missingly.impute` through it (WP-04). Nullable `Int64` /
   `Float64`, `float32`, `int64`, `bool`, `boolean`, `string`, `category`,
