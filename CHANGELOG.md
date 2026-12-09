@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed an unreachable branch in the KNN transformer: the inductive
+  imputer rejects `metric="mixed"` in `fit`, so the dead mixed-metric branch
+  and its unused `_knn_train_df_` attribute could never run (W-18).
 - Removed dead code: an unused internal MICE history-tracking estimator
   wrapper (superseded by the manual iteration loop) and its now-unused
   `sklearn.base` imports. Lint debt dropped accordingly (W-18).

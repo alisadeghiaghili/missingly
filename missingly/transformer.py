@@ -710,7 +710,6 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
             str, RandomForestClassifier | GradientBoostingClassifier
         ] = {}
         self.cat_label_encoders_: Dict[str, OrdinalEncoder] = {}
-        self._knn_train_df_: Optional[pd.DataFrame] = None
         self._train_df_: Optional[pd.DataFrame] = None
         self._tree_feature_fill_values_: Optional[np.ndarray] = None
 
@@ -811,10 +810,7 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
                 )
 
     def _fit_knn(self, X: pd.DataFrame) -> None:
-        """Fit KNN imputer — euclidean or mixed metric."""
-        if self.metric == "mixed":
-            self._knn_train_df_ = X.copy()
-            return
+        """Fit KNN imputer — euclidean metric."""
         self._fit_encoder(X)
         X_enc = self._encode_cats(X)
         imputer = KNNImputer(n_neighbors=self.n_neighbors)
