@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The domain exception hierarchy is now part of the top-level public API:
+  `MissinglyError` and its subclasses are exported from `missingly` and
+  listed in `__all__`, so `from missingly import MissinglyError` works as
+  well as `from missingly.exceptions import ...` (W-18).
 - The package now passes `mypy` cleanly under default settings (0 errors
   across 32 modules). The fixes are type-level only — explicit integer-dtype
   index arrays (numpy defaults an empty list to float64, which `np.ix_`

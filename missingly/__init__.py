@@ -57,6 +57,16 @@ Public API
 from __future__ import annotations
 
 from missingly._version import __version__ as __version__
+from missingly.exceptions import (
+    ConfigurationError,
+    ImputationError,
+    InsufficientDataError,
+    InvalidSeedError,
+    InvalidStrategyError,
+    MissingColumnError,
+    MissinglyError,
+    UnsupportedDtypeError,
+)
 from missingly.benchmark import BenchmarkManifest
 from missingly.config import MissinglyConfig, config
 from missingly.mi_contracts import (
@@ -282,6 +292,10 @@ import missingly.accessor  # noqa: F401
 __all__ = [
     "__version__",
     "MissinglyConfig", "config",
+    # Exceptions
+    "MissinglyError", "ImputationError", "InsufficientDataError",
+    "InvalidStrategyError", "MissingColumnError", "UnsupportedDtypeError",
+    "ConfigurationError", "InvalidSeedError",
     # Visualisation
     "matrix", "bar", "miss_case", "miss_var_pct", "vis_miss", "miss_which",
     "upset", "miss_patterns", "miss_cooccurrence", "heatmap", "dendrogram",
