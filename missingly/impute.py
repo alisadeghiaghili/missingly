@@ -2046,10 +2046,12 @@ def impute_pmm(
     Notes
     -----
     This is an experimental, single-dataset chained-equations approximation.
-    It uses type-1 PMM matching: donor predictive means use the fitted
-    regression coefficients, while incomplete-row means use a draw from the
-    BayesianRidge coefficient posterior.  Use a validated multiple-imputation
-    workflow and sensitivity analysis for publication-critical inference.
+    It uses type-1 PMM matching with a shared posterior draw: recipients and
+    donors are scored with the same draw from the BayesianRidge coefficient
+    posterior (as in R's mice), so donor selection is invariant to affine
+    reparameterisations of the predictors such as centring.  Use a validated
+    multiple-imputation workflow and sensitivity analysis for publication-
+    critical inference.
 
     **Dtype handling.** Numeric columns, including nullable ``Int64`` /
     ``Float64`` and ``float32``, are modelled as ``float64``; donor values are
@@ -2212,12 +2214,17 @@ def _pmm_impute_column(
 
     model = BayesianRidge()
     model.fit(X_obs_clean, y_obs)
-    donor_scores = model.predict(X_obs_clean)
     coefficient_draw = rng.multivariate_normal(model.coef_, model.sigma_)
     recipient_scores = X_miss_clean @ coefficient_draw + model.intercept_
+    donor_scores = X_obs_clean @ coefficient_draw + model.intercept_
 
-    # Type-1 PMM: match a posterior-drawn recipient score to a donor
-    # score from the fitted model, then copy the donor's observed y.
+    # Type-1 PMM: score recipients and donors with the *same* posterior
+    # draw (the R mice convention), then copy the matched donor's observed
+    # y.  The intercept cancels in the distance, so donor selection is
+    # invariant to affine reparameterisations of the predictors (centring,
+    # constant shifts).  Mixing a drawn recipient score with point-
+    # prediction donor scores (the pre-F-003 behaviour) made donor choice
+    # depend on the predictors' origin.
     distances = np.abs(
         donor_scores[np.newaxis, :] - recipient_scores[:, np.newaxis]
     )

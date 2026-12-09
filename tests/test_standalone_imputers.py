@@ -191,15 +191,15 @@ def test_polr_uses_declared_ordinal_category_order():
 def test_pmm_honours_max_iter(monkeypatch):
     """PMM refits the conditional model for every requested FCS sweep."""
     class CountingBayesianRidge:
-        """Minimal deterministic regressor that records PMM prediction sweeps."""
+        """Minimal deterministic regressor that records PMM fit sweeps."""
 
-        predict_calls = 0
+        fit_calls = 0
         coef_ = np.array([0.0])
         sigma_ = np.zeros((1, 1))
         intercept_ = 0.0
 
         def fit(self, X, y):
-            """Accept a fitted conditional-regression dataset.
+            """Accept a conditional-regression dataset and count one sweep.
 
             Parameters
             ----------
@@ -213,23 +213,8 @@ def test_pmm_honours_max_iter(monkeypatch):
             CountingBayesianRidge
                 This deterministic test double.
             """
+            type(self).fit_calls += 1
             return self
-
-        def predict(self, X):
-            """Return a fixed matching score and count one PMM sweep.
-
-            Parameters
-            ----------
-            X : np.ndarray
-                Predictor matrix for incomplete rows.
-
-            Returns
-            -------
-            np.ndarray
-                One zero score per incomplete row.
-            """
-            type(self).predict_calls += 1
-            return np.zeros(len(X))
 
     monkeypatch.setattr("missingly.impute.BayesianRidge", CountingBayesianRidge)
     frame = pd.DataFrame({"x": [1.0, 2.0, 3.0, 4.0], "y": [10.0, np.nan, 30.0, 40.0]})
@@ -237,7 +222,7 @@ def test_pmm_honours_max_iter(monkeypatch):
     result = impute_pmm(frame, max_iter=3, random_state=0)
 
     assert not result["y"].isna().any()
-    assert CountingBayesianRidge.predict_calls == 3
+    assert CountingBayesianRidge.fit_calls == 3
 
 
 def test_pmm_matches_predicted_donor_scores_not_observed_values(monkeypatch):
