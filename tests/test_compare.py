@@ -410,3 +410,27 @@ class TestCvCompareSchema:
             n_splits=3,
         )
         assert not np.isnan(result.loc["mean", "mean_score"])
+
+
+def test_compare_imputations_duplicate_index_masks_exactly_mask_frac_rows():
+    """W-09: masking must be positional, not label-based.
+
+    When every row shares one index label, label-based ``.loc`` masking blanks
+    *every* row for a single sampled label — over-masking and misaligning the
+    truth vector, so the RMSE is computed against the wrong rows.  Positional
+    masking blanks exactly ``n_mask`` rows regardless of index duplicates.
+    """
+    df = pd.DataFrame({"x": [1.0, 2.0, 3.0, 4.0]}, index=[0, 0, 0, 0])
+    captured = {}
+
+    def spy(frame):
+        # Record how many rows the harness masked, then return a *complete*
+        # frame so evaluation does not trip over the (irrelevant) NaNs.
+        captured["n_nan"] = int(frame["x"].isna().sum())
+        filled = frame.copy()
+        filled["x"] = filled["x"].fillna(0.0)
+        return filled
+
+    # 4 rows * mask_frac 0.5 = exactly 2 masked, despite the duplicate index.
+    compare_imputations(df, methods=[spy], mask_frac=0.5, random_state=0)
+    assert captured["n_nan"] == 2
