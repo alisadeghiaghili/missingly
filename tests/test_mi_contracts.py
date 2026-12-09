@@ -170,6 +170,47 @@ def test_schema_mask_rejects_nullable_boolean_missing_values(original):
     pd.testing.assert_frame_equal(schema.imputation_mask, complete_nullable_mask)
 
 
+def test_schema_defaults_imputation_mask_when_omitted(original):
+    """Omitting imputation_mask defaults it to a deep copy of the original mask."""
+    schema = MissingnessSchema(
+        tuple(original.columns),
+        tuple(str(dtype) for dtype in original.dtypes),
+        original.index,
+        original.isna(),
+    )
+    pd.testing.assert_frame_equal(schema.imputation_mask, original.isna())
+
+
+def test_schema_rejects_imputation_mask_with_wrong_columns(original):
+    """An imputation_mask whose columns do not match the schema is rejected."""
+    bad = original.isna()[["age"]]  # drops the "group" column
+    with pytest.raises(ValueError, match="imputation_mask columns must exactly match"):
+        MissingnessSchema.from_dataframe(original, imputation_mask=bad)
+
+
+def test_schema_rejects_imputation_mask_with_wrong_index(original):
+    """An imputation_mask whose index does not match the schema is rejected."""
+    bad = original.isna().copy()
+    bad.index = pd.Index([10, 99])
+    with pytest.raises(ValueError, match="imputation_mask index must exactly match"):
+        MissingnessSchema.from_dataframe(original, imputation_mask=bad)
+
+
+def test_schema_rejects_non_boolean_imputation_mask(original):
+    """An imputation_mask with non-boolean columns is rejected."""
+    bad = original.isna().astype(int)
+    with pytest.raises(TypeError, match="imputation_mask must contain only boolean"):
+        MissingnessSchema.from_dataframe(original, imputation_mask=bad)
+
+
+def test_schema_rejects_imputation_mask_enabling_observed_cells(original):
+    """An imputation_mask may not mark a cell that was originally observed."""
+    bad = original.isna().copy()
+    bad.loc[10, "age"] = True  # age@10 held 20.0 (observed), not missing
+    with pytest.raises(ValueError, match="may enable only originally missing"):
+        MissingnessSchema.from_dataframe(original, imputation_mask=bad)
+
+
 def test_schema_validate_frame_rejects_type_columns_index_and_dtype_drift(schema, original):
     """Serving data must retain the exact fit-time schema identity."""
     with pytest.raises(TypeError, match="candidate must be a pandas DataFrame"):
