@@ -195,3 +195,26 @@ def test_missingness_summaries_keep_documented_schema_for_empty_axes() -> None:
         "n_miss": [0, 0],
         "pct_miss": [0.0, 0.0],
     }
+
+
+def test_association_test_lrt_detects_strong_association() -> None:
+    """W-28: when the outcome truly predicts a feature's observedness, the
+    likelihood-ratio statistic must be significantly positive.  A mutation
+    that pins ``lrt_statistic`` to 0 (and ``p_value`` to 1) has to fail here.
+
+    The outcome=0 rows are mostly observed and the outcome=1 rows mostly
+    missing (a few cross-group exceptions keep the logistic fits separable),
+    so the augmented model must beat the intercept-only baseline decisively.
+    """
+    outcome = np.array([0.0] * 30 + [1.0] * 30)
+    x = np.full(60, np.nan)
+    x[:28] = np.arange(28, dtype=float)
+    x[30:33] = np.arange(3, dtype=float) + 1000
+    frame = pd.DataFrame({"x": x})
+
+    result = missingness_association_test(frame, outcome=outcome)
+
+    row = result.loc[result["feature"] == "x"].iloc[0]
+    # chi-square with 1 degree of freedom at alpha=0.05 is 3.84.
+    assert row["lrt_statistic"] > 3.84, row["lrt_statistic"]
+    assert row["p_value"] < 0.05, row["p_value"]
