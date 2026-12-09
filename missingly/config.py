@@ -64,14 +64,41 @@ class MissinglyConfig:
 
     >>> missingly.config.large_df_threshold = 10_000
 
-    Reset to defaults:
+    Reset to defaults (mutates the singleton in place, so modules that did
+    ``from missingly.config import config`` observe the reset)::
 
-    >>> missingly.config = missingly.MissinglyConfig()
+    >>> missingly.config.reset()
+
+    Rebinding ``missingly.config = MissinglyConfig()`` does **not** work for
+    those modules: they keep a reference to the original object, so use
+    :meth:`reset` instead.
     """
 
     large_df_threshold: int = 50_000
     knn_cat_neighbors_threshold: int = 5
     strict_mode: bool = False
+
+    def reset(self) -> None:
+        """Restore every setting to its default value, in place.
+
+        Mutates this singleton rather than creating a new object, so imputers
+        and other modules that captured ``config`` at import time immediately
+        observe the reset.  Rebinding ``missingly.config`` to a fresh
+        ``MissinglyConfig()`` would leave those references pointing at the old,
+        still-mutated object.
+
+        Examples
+        --------
+        >>> from missingly.config import MissinglyConfig
+        >>> cfg = MissinglyConfig()
+        >>> cfg.strict_mode = True
+        >>> cfg.reset()
+        >>> cfg.strict_mode
+        False
+        """
+        self.large_df_threshold = 50_000
+        self.knn_cat_neighbors_threshold = 5
+        self.strict_mode = False
 
 
 #: Package-level singleton.  Import and mutate this object to change
