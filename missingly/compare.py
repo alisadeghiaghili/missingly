@@ -155,12 +155,14 @@ def compare_imputations(
     masks: dict = {}
     for col in numeric_cols + cat_cols:
         n_mask = max(1, int(len(df_clean) * mask_frac))
-        idx = rng.choice(df_clean.index, size=n_mask, replace=False)
-        masks[col] = idx
+        # Sample row *positions*, not index labels: with a duplicated index a
+        # label-based .loc mask would blank every row sharing a sampled label,
+        # over-masking and misaligning the truth vector (W-09).
+        masks[col] = rng.choice(len(df_clean), size=n_mask, replace=False)
 
     df_missing = df_clean.copy()
-    for col, idx in masks.items():
-        df_missing.loc[idx, col] = np.nan
+    for col, pos in masks.items():
+        df_missing.iloc[pos, df_missing.columns.get_loc(col)] = np.nan
 
     results: dict = {}
     errors: dict = {}
@@ -185,9 +187,9 @@ def compare_imputations(
         if numeric_cols:
             rmse_vals = []
             for col in numeric_cols:
-                idx = masks[col]
-                true_vals = df_clean.loc[idx, col].values.astype(float)
-                pred_vals = df_imputed.loc[idx, col].values.astype(float)
+                pos = masks[col]
+                true_vals = df_clean[col].iloc[pos].values.astype(float)
+                pred_vals = df_imputed[col].iloc[pos].values.astype(float)
                 rmse_vals.append(
                     np.sqrt(mean_squared_error(true_vals, pred_vals))
                 )
@@ -196,9 +198,9 @@ def compare_imputations(
         if cat_cols:
             acc_vals = []
             for col in cat_cols:
-                idx = masks[col]
-                true_vals = df_clean.loc[idx, col].values
-                pred_vals = df_imputed.loc[idx, col].values
+                pos = masks[col]
+                true_vals = df_clean[col].iloc[pos].values
+                pred_vals = df_imputed[col].iloc[pos].values
                 acc_vals.append(accuracy_score(true_vals, pred_vals))
             row["Accuracy"] = float(np.mean(acc_vals))
 

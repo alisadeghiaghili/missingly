@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `compare_imputations` now masks and evaluates rows by *position* instead of by
+  index label. With a duplicated index, the old label-based `.loc` masking
+  blanked every row sharing a sampled label — over-masking beyond `mask_frac`
+  and computing RMSE/accuracy against the wrong rows. Positional masking blanks
+  exactly `mask_frac` of the rows and scores against those same rows; behaviour
+  is unchanged for unique indices (W-09).
 - `gg_miss_fct` now honours its `missing_values` argument. It was previously
   accepted and documented but silently ignored (only `NaN`/`None` counted), so
   factor-grouped missingness heatmaps under-reported missingness for
