@@ -8,6 +8,7 @@ Checks:
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -27,6 +28,24 @@ def test_runtime_version_matches_distribution_metadata():
 
     assert missingly.__version__ == version("missingly")
     assert re.fullmatch(r"\d+\.\d+\.\d+", missingly.__version__)
+
+
+def test_license_files_are_declared_for_distribution():
+    """W-22: the license texts must ship in the sdist and the wheel.
+
+    ``XeroGraph_LICENSE`` carries the Apache-2.0 attribution for the two
+    functions adapted from XeroGraph (``mcar_test`` and ``_em_mle_estimation``),
+    so silently dropping it would be a compliance regression.  setuptools
+    (>=77, PEP 639) places every ``license-files`` entry in the sdist root and
+    in the wheel's ``.dist-info/licenses/``; this guards that the files and the
+    declaration stay in place.
+    """
+    root = Path(__file__).resolve().parents[1]
+    pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
+    assert "license-files" in pyproject, "pyproject.toml has no license-files"
+    for name in ("LICENSE", "NOTICE", "XeroGraph_LICENSE"):
+        assert (root / name).is_file(), f"{name} missing from the repo root"
+        assert name in pyproject, f"{name} not referenced in pyproject.toml"
 
 
 # ---------------------------------------------------------------------------
