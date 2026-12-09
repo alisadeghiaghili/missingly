@@ -523,7 +523,9 @@ def matrix(
         fig, main_ax = plt.subplots(figsize=figsize, constrained_layout=True)
         spark_ax = None
 
-    rgba = np.ones((n_rows, n_cols, 4))
+    # float32 not float64: RGBA values are in [0, 1], so float32 renders
+    # identically and halves this buffer's memory for large frames (W-16).
+    rgba = np.ones((n_rows, n_cols, 4), dtype=np.float32)
     present = ~null_mat.to_numpy()
     for c in range(3):
         rgba[:, :, c] = np.where(present, rgb[c], 1.0)
