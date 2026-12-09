@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `impute_logreg`, `impute_polyreg`, and `impute_polr` no longer leave NaN in
+  columns outside their narrow target type *silently* (F-104 / W-04). Those
+  columns are still used as predictors and returned as-is — the single-target
+  contract and the frozen v1 column-order oracle are unchanged — but a
+  `UserWarning` now names every incomplete column left unimputed and points to
+  an imputer that completes the whole frame (`impute_mean`, `impute_knn`, or
+  `impute_mice`).
 - `impute_mice` now accepts `strict_mode` (per-call override of
   `missingly.config.strict_mode`), restoring the package-wide rule documented
   in `missingly.config` for every imputation function. The manual FCS loop
