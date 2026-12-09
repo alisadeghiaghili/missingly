@@ -2254,6 +2254,67 @@ def _pmm_impute_column(
     work.loc[miss_indices, col] = imputed_vals
 
 
+def _warn_unsupported_incomplete(
+    df_norm: pd.DataFrame,
+    targets: list[str],
+    strategy: str,
+) -> None:
+    """Warn about incomplete columns a conditional imputer leaves unimputed.
+
+    ``impute_logreg`` / ``impute_polyreg`` / ``impute_polr`` model only their
+    narrow target types; every other column is used as a predictor and
+    returned as-is.  Earlier releases did this silently (finding F-104), so a
+    caller could receive a frame that still contained NaN without knowing it.
+    This helper emits a :class:`UserWarning` naming the columns left
+    unimputed and pointing to imputers that complete the whole frame.  It
+    deliberately does not raise: completing non-target columns is another
+    imputer's job, and refusing the frame would break the single-target
+    contract these tools are designed around.
+
+    Parameters
+    ----------
+    df_norm : pd.DataFrame
+        Normalised input frame (missing values already ``NaN``).
+    targets : list of column labels
+        Columns this imputer models; other incomplete columns are warned about.
+    strategy : str
+        Imputer name used in the warning message.
+
+    Warns
+    -----
+    UserWarning
+        If any incomplete column is not in ``targets``.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np, warnings
+    >>> frame = pd.DataFrame({"b": [1.0, np.nan], "n": [1.0, 2.0]})
+    >>> frame.loc[1, "n"] = np.nan
+    >>> with warnings.catch_warnings(record=True) as caught:
+    ...     warnings.simplefilter("always")
+    ...     _warn_unsupported_incomplete(frame, ["b"], "logreg")
+    >>> any("logreg" in str(w.message) for w in caught)
+    True
+    """
+    target_set = set(targets)
+    unsupported = [
+        col
+        for col in df_norm.columns
+        if bool(df_norm[col].isna().any()) and col not in target_set
+    ]
+    if not unsupported:
+        return
+    listed = ", ".join(repr(col) for col in unsupported)
+    warnings.warn(
+        f"{strategy} imputes only its supported target columns and uses the "
+        f"rest as predictors; missing values in {listed} are returned "
+        "unimputed. Impute them first (for example impute_mean, impute_knn, "
+        "or impute_mice), or use an imputer that completes every column.",
+        UserWarning,
+        stacklevel=3,
+    )
+
+
 def impute_logreg(
     df: pd.DataFrame,
     max_iter: int = 10,
@@ -2330,7 +2391,10 @@ def impute_logreg(
     missing values raises :class:`~missingly.exceptions.UnsupportedDtypeError`;
     predicted labels are cast to the column dtype (``boolean``, ``Int64``,
     ``string``, ``category``).  Nullable numeric predictors are encoded by
-    value, not by rank.
+    value, not by rank.  Incomplete columns outside these targets are used as
+    predictors and returned unimputed; each is named in a :class:`UserWarning`
+    (finding F-104) so the result is never silently incomplete.  Use
+    ``impute_mice``, ``impute_knn`` or ``impute_mean`` to complete every column.
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")
@@ -2347,6 +2411,7 @@ def impute_logreg(
         col for col in df_norm.columns
         if len(df_norm[col].dropna().unique()) == 2
     ]
+    _warn_unsupported_incomplete(df_norm, binary_cols, "logreg")
     ensure_supported(
         df_norm, "logreg", binary_cols, deprecated=_LEGACY_CONDITIONAL, deprecated_tz=False
     )
@@ -2475,7 +2540,10 @@ def impute_polyreg(
     missing values raises :class:`~missingly.exceptions.UnsupportedDtypeError`;
     predicted labels are cast to the column dtype (``boolean``, ``Int64``,
     ``string``, ``category``).  Nullable numeric predictors are encoded by
-    value, not by rank.
+    value, not by rank.  Incomplete columns outside these targets are used as
+    predictors and returned unimputed; each is named in a :class:`UserWarning`
+    (finding F-104) so the result is never silently incomplete.  Use
+    ``impute_mice``, ``impute_knn`` or ``impute_mean`` to complete every column.
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")
@@ -2494,6 +2562,7 @@ def impute_polyreg(
             and not pd.api.types.is_numeric_dtype(df_norm[col])
         )
     ]
+    _warn_unsupported_incomplete(df_norm, cat_cols, "polyreg")
     ensure_supported(
         df_norm, "polyreg", cat_cols, deprecated=_LEGACY_CONDITIONAL, deprecated_tz=False
     )
@@ -2627,7 +2696,10 @@ def impute_polr(
     missing values raises :class:`~missingly.exceptions.UnsupportedDtypeError`;
     predicted labels are cast to the column dtype (``boolean``, ``Int64``,
     ``string``, ``category``).  Nullable numeric predictors are encoded by
-    value, not by rank.
+    value, not by rank.  Incomplete columns outside these targets are used as
+    predictors and returned unimputed; each is named in a :class:`UserWarning`
+    (finding F-104) so the result is never silently incomplete.  Use
+    ``impute_mice``, ``impute_knn`` or ``impute_mean`` to complete every column.
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")
@@ -2646,6 +2718,7 @@ def impute_polr(
             and not pd.api.types.is_numeric_dtype(df_norm[col])
         )
     ]
+    _warn_unsupported_incomplete(df_norm, cat_cols, "polr")
     ensure_supported(
         df_norm, "polr", cat_cols, deprecated=_LEGACY_CONDITIONAL, deprecated_tz=False
     )
