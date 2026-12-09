@@ -69,7 +69,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from sklearn.base import BaseEstimator, RegressorMixin, clone
+from sklearn.base import clone
 from sklearn.ensemble import (
     GradientBoostingClassifier,
     GradientBoostingRegressor,
@@ -885,39 +885,6 @@ def _impute_column_by_column(
 # ---------------------------------------------------------------------------
 # MICE history tracking helpers
 # ---------------------------------------------------------------------------
-
-class _HistoryTrackingEstimator(BaseEstimator, RegressorMixin):
-    """Thin wrapper around a base estimator that records per-predict means.
-
-    Used internally by :func:`impute_mice` when ``return_history=True``.
-    Each call to ``predict`` appends the mean of the predictions to
-    ``self.history_`` for the given column key.
-
-    Parameters
-    ----------
-    base_estimator : sklearn estimator
-        The underlying regression estimator.
-    history : dict
-        Shared mutable dict mapping column-name → list of floats.
-    col_name : str
-        Key into *history* for this column's trace.
-    """
-
-    def __init__(self, base_estimator, history: dict, col_name: str) -> None:
-        self.base_estimator = base_estimator
-        self.history = history
-        self.col_name = col_name
-
-    def fit(self, X, y):
-        self.base_estimator_ = clone(self.base_estimator)
-        self.base_estimator_.fit(X, y)
-        return self
-
-    def predict(self, X):
-        preds = self.base_estimator_.predict(X)
-        self.history.setdefault(self.col_name, []).append(float(np.mean(preds)))
-        return preds
-
 
 def _mice_model_failure(
     col: str,
