@@ -15,7 +15,12 @@ absolute difference, which only absorbs platform maths-library rounding.
 
 The ``mice`` and ``mice_history`` entries were re-recorded for every stack
 when the MICE chain seeds became independent (``SeedSequence.spawn``, WP-05,
-F-246); every other entry is still the pre-change recording.
+F-246).  The ``pmm`` entry was re-recorded for the
+``numpy2.3-pandas2-sklearn1.7`` stack when donor selection became
+centring-invariant (W-05/F-003: recipients and donors now share one
+posterior draw); the ``pmm`` entries of the other stacks still encode the
+pre-fix algorithm and need re-recording on those stacks.  Every other entry
+is still the pre-change recording.
 
 A stack without recorded values fails the test; it is never skipped.  Record
 it with the pre-change code::

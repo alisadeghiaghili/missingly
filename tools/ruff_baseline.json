@@ -614,7 +614,7 @@
     },
     "tests/test_standalone_imputers.py": {
       "ARG002": 6,
-      "N803": 5,
+      "N803": 4,
       "TRY003": 1
     },
     "tests/test_static_api_hygiene.py": {
