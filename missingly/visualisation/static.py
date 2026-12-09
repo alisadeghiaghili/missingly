@@ -202,6 +202,24 @@ def _apply_sentinels(df: pd.DataFrame, missing_values=None) -> pd.DataFrame:
     return df
 
 
+def _cap_rows(df: pd.DataFrame, max_rows: int | None, func_name: str) -> pd.DataFrame:
+    """Subsample *df* to at most *max_rows* rows so huge frames stay plottable.
+
+    Returns *df* unchanged when *max_rows* is None (default) or it already fits.
+    Otherwise keeps an even spread of rows and warns (W-16 plot memory cap).
+    """
+    if max_rows is None or len(df) <= max_rows:
+        return df
+    idx = np.linspace(0, len(df) - 1, max_rows).round().astype(int)
+    warnings.warn(
+        f"{func_name}: subsampled {len(df)} rows to {max_rows} for plotting "
+        "(an even spread); raise max_rows or pass None to show more.",
+        UserWarning,
+        stacklevel=2,
+    )
+    return df.iloc[idx]
+
+
 def _set_datetime_yticks(
     ax: Any,
     index: pd.DatetimeIndex,
@@ -421,6 +439,7 @@ def matrix(
     backend: str = "matplotlib",
     interactive: bool = False,
     missing_values=None,
+    max_rows: int | None = None,
     **kwargs: Any,
 ) -> Any:
     """Nullity matrix.
@@ -485,6 +504,8 @@ def matrix(
     >>> frame = pd.DataFrame({"a": [1.0, None], "b": [2.0, 3.0]})
     >>> ax = matrix(frame, color="red", sparkline=False)
     """
+    df = _cap_rows(df, max_rows, "matrix")
+
     if _use_plotly("matrix", backend, interactive):
         _require_plotly()
         _warn_ignored_on_plotly(
@@ -922,6 +943,7 @@ def miss_which(
     fontsize: int = 10,
     ax: Any = None,
     missing_values=None,
+    max_rows: int | None = None,
     **kwargs: Any,
 ) -> Any:
     """Heatmap showing *which* cells are missing (rows x columns).
@@ -959,6 +981,8 @@ def miss_which(
     >>> ax.get_title()
     'Which values are missing?'
     """
+    df = _cap_rows(df, max_rows, "miss_which")
+
     _warn_unsupported_kwargs("miss_which", kwargs)
     df = _apply_sentinels(df, missing_values)
     null_mat = _null_matrix(df)
@@ -1668,6 +1692,7 @@ def vis_miss(
     backend: str = "matplotlib",
     interactive: bool = False,
     missing_values=None,
+    max_rows: int | None = None,
     **kwargs: Any,
 ) -> Any:
     """Pixel-level heatmap of present / missing values (naniar-style).
@@ -1722,6 +1747,8 @@ def vis_miss(
     >>> ax.get_xlabel()
     '25.0% missing'
     """
+    df = _cap_rows(df, max_rows, "vis_miss")
+
     if _use_plotly("vis_miss", backend, interactive):
         _require_plotly()
         _warn_ignored_on_plotly(vis_miss, figsize=figsize, fontsize=fontsize, ax=ax)
@@ -1793,6 +1820,7 @@ def miss_cluster(
     fontsize: int = 10,
     ax: Any = None,
     missing_values=None,
+    max_rows: int | None = None,
     **kwargs: Any,
 ) -> Any:
     """Clustered heatmap of missing indicator matrix.
@@ -1836,6 +1864,8 @@ def miss_cluster(
     >>> ax.get_title()
     'Clustered missing indicator matrix'
     """
+    df = _cap_rows(df, max_rows, "miss_cluster")
+
     _warn_unsupported_kwargs("miss_cluster", kwargs)
     df = _apply_sentinels(df, missing_values)
     null_mat = _null_matrix(df).astype(float)
