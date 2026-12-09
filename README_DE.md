@@ -6,7 +6,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/missingly)](https://pypi.org/project/missingly/)
 [![Python](https://img.shields.io/pypi/pyversions/missingly)]()
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-BUSL--1.1-blue.svg)](LICENSE)
 [![API stability](https://img.shields.io/badge/API-v1.0.0%20stable-brightgreen)](https://github.com/alisadeghiaghili/missingly/releases/tag/v1.0.0)
 
 🌐 [English](README.md) | Deutsch | [فارسی](README_FA.md)
@@ -186,4 +186,4 @@ pipe.fit(X_train, y_train)
 
 ## Lizenz
 
-Apache 2.0 — Copyright 2025 Ali Sadeghi Aghili. Siehe [LICENSE](LICENSE).
+BUSL-1.1 — Copyright 2025 Ali Sadeghi Aghili. Siehe [LICENSE](LICENSE).

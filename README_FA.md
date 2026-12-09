@@ -8,7 +8,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/missingly)](https://pypi.org/project/missingly/)
 [![Python](https://img.shields.io/pypi/pyversions/missingly)]()
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-BUSL--1.1-blue.svg)](LICENSE)
 [![API stability](https://img.shields.io/badge/API-v1.0.0%20stable-brightgreen)](https://github.com/alisadeghiaghili/missingly/releases/tag/v1.0.0)
 
 🌐 [English](README.md) | [Deutsch](README_DE.md) | فارسی
@@ -227,6 +227,6 @@ pipe.fit(X_train, y_train)
 
 ## مجوز
 
-Apache 2.0 — حق نشر ۲۰۲۵ علی صادقی آقیلی. به [LICENSE](LICENSE) مراجعه کنید.
+BUSL-1.1 — حق نشر ۲۰۲۵ علی صادقی آقیلی. به [LICENSE](LICENSE) مراجعه کنید.
 
 </div>
