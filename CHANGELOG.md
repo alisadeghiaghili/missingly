@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `gg_miss_fct` now honours its `missing_values` argument. It was previously
+  accepted and documented but silently ignored (only `NaN`/`None` counted), so
+  factor-grouped missingness heatmaps under-reported missingness for
+  sentinel-coded data; it now uses the same `isna() | isin(...)` rule as the
+  rest of the module. The `special_missing` docstring no longer claims an
+  unimplemented "global mapping" mode (keys that are not columns are ignored).
 - Little's MCAR test (`mcar_test`) no longer merges distinct missing-data
   patterns on wide frames. The per-row pattern bitmask used `int64` powers of
   two, which wrap at `2**63`: for 63+ columns the high bits collapsed to
