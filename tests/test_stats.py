@@ -120,6 +120,20 @@ def test_mcar_test_raises_on_all_complete(no_missing_df):
         mcar_test(no_missing_df)
 
 
+def test_mcar_test_degenerate_dof_gives_nan_pvalue():
+    """df == 0 (each column observed in exactly one pattern) leaves Little's
+    test with no degrees of freedom, so p_value is NaN by design. This is the
+    correct outcome for a degenerate test, not a bug; the negative-dof overflow
+    case was fixed separately. W-12."""
+    df = pd.DataFrame({
+        "x": [1.0, 2.0, np.nan, np.nan],
+        "y": [np.nan, np.nan, 3.0, 4.0],
+    })
+    result = mcar_test(df)
+    assert result["df"] == 0
+    assert np.isnan(result["p_value"])
+
+
 def test_mcar_test_sentinel(numeric_df_with_missing):
     """mcar_test handles sentinel missing_values without raising."""
     df = numeric_df_with_missing.fillna(-99)
