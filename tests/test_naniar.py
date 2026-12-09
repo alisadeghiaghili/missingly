@@ -65,6 +65,24 @@ def test_missing_summaries_handle_native_and_configured_missing_values(tidy_fram
     assert percentages["score"] == 50.0
 
 
+def test_shadow_long_handles_duplicate_index_labels():
+    """W-15: one scalar record per cell even with duplicated index labels.
+
+    The historical per-cell ``df.loc[idx, col]`` loop returned a *Series* for a
+    duplicated label, corrupting the ``value`` and ``missing`` columns.  A
+    positional per-column iteration yields one scalar per row.
+    """
+    df = pd.DataFrame({"a": [1.0, 2.0, 3.0], "b": [4.0, 5.0, 6.0]}, index=[0, 0, 1])
+    result = shadow_long(df)
+    assert len(result) == 6  # 3 rows x 2 columns, column-major
+    assert not any(isinstance(v, pd.Series) for v in result["value"])
+    assert not any(isinstance(v, pd.Series) for v in result["missing"])
+    assert result["variable"].tolist() == ["a", "a", "a", "b", "b", "b"]
+    assert result["row"].tolist() == [0, 0, 1, 0, 0, 1]
+    assert result["value"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    assert result["missing"].tolist() == [False] * 6
+
+
 def test_special_missing_replaces_scalar_and_list_values_without_mutation(tidy_frame):
     """Configured values are replaced while the original frame remains intact."""
     result = special_missing(tidy_frame, {"score": -99.0, "label": ["N/A"]})
