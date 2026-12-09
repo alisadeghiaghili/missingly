@@ -69,11 +69,6 @@ from missingly.mi_contracts import (
 from missingly.provenance import analysis_provenance, dataframe_fingerprint
 
 # ---------------------------------------------------------------------------
-# Deprecation helper
-# ---------------------------------------------------------------------------
-from missingly._deprecation import deprecated_api as _deprecated_api
-
-# ---------------------------------------------------------------------------
 # Visualisation
 # ---------------------------------------------------------------------------
 from missingly.visualise import (
@@ -236,7 +231,8 @@ from missingly.manipulation import (
 
 # ---------------------------------------------------------------------------
 # Legacy / experimental shims  (importable but NOT in __all__)
-# These emit DeprecationWarning on use. Will be removed in v0.3.0.
+# Each emits FutureWarning on use; they may be moved, renamed, or removed in a
+# future release without a major-version bump (see _deprecation.deprecated_api).
 # ---------------------------------------------------------------------------
 from missingly.stats_extra import (
     hotelling_test as _hotelling_test,
@@ -259,19 +255,21 @@ from missingly.performance import (
     optimize_dtypes as _optimize_dtypes,
 )
 
-# Deprecated aliases
-hotelling_test = _deprecated_api(since="0.2.0")(_hotelling_test)
-pattern_monotone_test = _deprecated_api(since="0.2.0")(_pattern_monotone_test)
-missing_correlation_matrix = _deprecated_api(since="0.2.0")(_missing_correlation_matrix)
-gap_table = _deprecated_api(since="0.2.0")(_gap_table)
-vis_gap_lengths = _deprecated_api(since="0.2.0")(_vis_gap_lengths)
-clean_names = _deprecated_api(since="0.2.0")(_clean_names)
-remove_empty = _deprecated_api(since="0.2.0")(_remove_empty)
-coalesce_columns = _deprecated_api(since="0.2.0")(_coalesce_columns)
-miss_as_feature = _deprecated_api(since="0.2.0")(_miss_as_feature)
-chunk_apply = _deprecated_api(since="0.2.0")(_chunk_apply)
-memory_usage_mb = _deprecated_api(since="0.2.0")(_memory_usage_mb)
-optimize_dtypes = _deprecated_api(since="0.2.0")(_optimize_dtypes)
+# Deprecated aliases.  Each source function is already decorated with
+# @deprecated_api in its own module (with a more specific message); re-wrapping
+# them here emitted the FutureWarning twice, so re-export them directly.
+hotelling_test = _hotelling_test
+pattern_monotone_test = _pattern_monotone_test
+missing_correlation_matrix = _missing_correlation_matrix
+gap_table = _gap_table
+vis_gap_lengths = _vis_gap_lengths
+clean_names = _clean_names
+remove_empty = _remove_empty
+coalesce_columns = _coalesce_columns
+miss_as_feature = _miss_as_feature
+chunk_apply = _chunk_apply
+memory_usage_mb = _memory_usage_mb
+optimize_dtypes = _optimize_dtypes
 
 _test_hotelling = hotelling_test
 _test_pattern_monotone = pattern_monotone_test

@@ -50,6 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The legacy/experimental shims (`hotelling_test`, `pattern_monotone_test`,
+  `missing_correlation_matrix`, `gap_table`, `vis_gap_lengths`, `clean_names`,
+  `remove_empty`, `coalesce_columns`, `miss_as_feature`, `chunk_apply`,
+  `memory_usage_mb`, `optimize_dtypes`) now emit exactly one `FutureWarning`
+  per call. `__init__` re-wrapped functions their source modules already
+  decorate with `@deprecated_api`, so the warning fired twice. The stale
+  "will be removed in v0.3.0" comment (the package is at 2.0.0) was replaced
+  with the actual removal policy (W-18).
 - Little's MCAR test (`mcar_test`) no longer raises `RuntimeError` on
   large-magnitude data such as dollar-scale income. Its observed-data EM used a
   purely absolute convergence tolerance, but for large parameters the float64
