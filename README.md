@@ -369,7 +369,7 @@ use of any kind — including internal production use inside a company. Deployin
 this to serve real users, real pipelines, or real business data is production
 use, whether or not money changes hands.
 
-Two functions in `missingly/stats.py` (`mcar_test` and `_em_mle_estimation`) are
+Two functions in `missingly/diagnostics.py` (`mcar_test` and `_em_mle_estimation`) are
 adapted from the XeroGraph project and remain licensed under Apache License 2.0
 independently of this BUSL, per [XeroGraph_LICENSE](https://github.com/alisadeghiaghili/missingly/blob/main/XeroGraph_LICENSE).
 This change does not alter, override, or relicense that portion of the code.

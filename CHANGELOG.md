@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The German and Persian READMEs now show the correct **BUSL-1.1** license
+  (badge and notice) instead of Apache 2.0, matching the English README and
+  the project's actual license. The English README's stale
+  `missingly/stats.py` reference was corrected to `missingly/diagnostics.py`
+  (W-20, W-21).
 - `impute_mice` no longer switches engines silently. `return_history=True`
   (and `return_result=True`) records per-iteration means through a manual
   iteration-by-iteration FCS loop rather than the default engine; the two are
