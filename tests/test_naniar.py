@@ -104,6 +104,30 @@ def test_gg_miss_fct_draws_heatmap_and_rejects_unknown_factor(tidy_frame):
         gg_miss_fct(tidy_frame, "unknown")
 
 
+def test_gg_miss_fct_counts_configured_sentinels(tidy_frame):
+    """``missing_values`` must be honoured, not silently ignored (W-15).
+
+    Every group x variable cell then has exactly one missing of two rows:
+    group A label holds "N/A", group B score holds -99.0, and the two NaN/None
+    cells.  With the sentinels configured all four cells are 50%; ignoring
+    them (the bug) would leave the sentinel cells at 0%.
+    """
+    _, axis = plt.subplots()
+    gg_miss_fct(tidy_frame, "group", missing_values=[-99.0, "N/A"], ax=axis)
+    np.testing.assert_allclose(axis.images[0].get_array(), 50.0)
+    plt.close("all")
+
+
+def test_gg_miss_fct_without_sentinels_only_counts_native_nan(tidy_frame):
+    """Baseline: with no ``missing_values`` only NaN/None count, sentinels do not."""
+    _, axis = plt.subplots()
+    gg_miss_fct(tidy_frame, "group", ax=axis)
+    arr = axis.images[0].get_array()
+    # Two cells are 0% (the sentinel-only ones) and two are 50% (native NaN).
+    assert sorted(arr.ravel().tolist()) == [0.0, 0.0, 50.0, 50.0]
+    plt.close("all")
+
+
 def test_gg_miss_upset_draws_complete_and_missing_combinations(tidy_frame):
     """The UpSet-style plot labels both missing and complete combinations."""
     _, axis = plt.subplots()

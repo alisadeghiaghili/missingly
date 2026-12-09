@@ -174,9 +174,9 @@ def special_missing(
     df : pd.DataFrame
         Input DataFrame.
     replacements : dict
-        Dictionary mapping column names to values that should be
-        treated as missing. Can also be a global mapping if keys
-        are values (not column names).
+        Dictionary mapping column names to the value, or list of values,
+        that should be treated as missing and replaced with ``NaN``.  Keys
+        that are not columns of ``df`` are ignored.
 
     Returns
     -------
@@ -477,7 +477,11 @@ def gg_miss_fct(
     for group in groups:
         group_df = df[df[fct] == group]
         for col in other_cols:
-            miss_pct = group_df[col].isna().mean() * 100
+            if missing_values is None:
+                is_missing = group_df[col].isna()
+            else:
+                is_missing = group_df[col].isna() | group_df[col].isin(missing_values)
+            miss_pct = is_missing.mean() * 100
             miss_data.append({
                 "group": group,
                 "variable": col,
