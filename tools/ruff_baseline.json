@@ -306,7 +306,7 @@
       "UP006": 13,
       "UP035": 4,
       "UP037": 2,
-      "UP045": 6
+      "UP045": 5
     },
     "missingly/visualisation/__init__.py": {
       "RUF002": 2,
