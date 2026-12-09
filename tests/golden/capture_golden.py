@@ -15,7 +15,13 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 from typing import Callable, Dict
+
+if __package__ in (None, ""):
+    # Direct execution (``python tests/golden/capture_golden.py out.json``):
+    # make the repository root importable so ``missingly`` resolves.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 import pandas as pd

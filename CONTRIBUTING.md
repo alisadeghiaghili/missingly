@@ -31,12 +31,36 @@ Please make sure to run the tests before submitting a pull request.
 pytest
 ```
 
+## Golden output tests
+
+`tests/golden/impute_float64_golden.json` records the exact float64 output of
+every imputation case per software stack (keyed by numpy major.minor, pandas
+major, scikit-learn major.minor), because forest, boosting and chained-
+equation output legitimately depends on those versions. A stack without
+recorded values fails the test; it is never skipped. Recorded stacks:
+`numpy2.0-pandas2-sklearn1.6`, `numpy2.2-pandas2-sklearn1.7`,
+`numpy2.3-pandas2-sklearn1.7`, `numpy2.4-pandas3-sklearn1.9`,
+`numpy2.5-pandas3-sklearn1.9`.
+
+To record a new stack, run the capture script on that stack and merge the
+result into the JSON file:
+
+```bash
+python tests/golden/capture_golden.py out.json
+```
+
+Comparison allows 1e-12 relative/absolute difference, which absorbs platform
+math-library rounding only. See the docstring of
+`tests/golden/test_impute_float64_golden.py` for the re-recording policy.
+
 ## Lint ratchet
 
 Ruff lint and format checks run as a ratchet rather than a hard zero. The
 rule set in `pyproject.toml` (`[tool.ruff.lint]`) mirrors the families SonarQube
 reports. Existing debt is recorded per file and rule in
-`tools/ruff_baseline.json`.
+`tools/ruff_baseline.json`. The baseline is generated with `ruff==0.17.3`,
+the version pinned in `pyproject.toml`'s dev dependencies; use that exact
+version so counts stay reproducible.
 
 ```bash
 python tools/ruff_ratchet.py            # check against the baseline
