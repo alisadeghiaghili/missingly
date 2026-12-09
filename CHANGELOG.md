@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The documented way to reset `missingly.config` to defaults
+  (`missingly.config = MissinglyConfig()`) was a no-op for modules that captured
+  the singleton at import time (`from missingly.config import config`), so stale
+  settings silently persisted after a "reset". `MissinglyConfig.reset()` now
+  restores every default in place, and the configuration docstring points to it
+  (W-10).
 - `create_report` no longer crashes when Little's MCAR test's observed-data EM
   fails to converge: the `RuntimeError` it raises is now caught (like the other
   numeric failures) and degraded to a `UserWarning`, so the report is still
