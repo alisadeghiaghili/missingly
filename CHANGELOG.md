@@ -50,6 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Little's MCAR test (`mcar_test`) no longer merges distinct missing-data
+  patterns on wide frames. The per-row pattern bitmask used `int64` powers of
+  two, which wrap at `2**63`: for 63+ columns the high bits collapsed to
+  zero/negative, so rows differing only in those columns were counted as one
+  pattern — undercounting `missing_patterns`, corrupting the chi-square
+  statistic, and even producing a negative degrees of freedom. The encoding now
+  switches to arbitrary-precision Python ints for wide frames (extracted into
+  `_missing_pattern_codes`), keeping it injective (W-12).
 - The documented way to reset `missingly.config` to defaults
   (`missingly.config = MissinglyConfig()`) was a no-op for modules that captured
   the singleton at import time (`from missingly.config import config`), so stale
