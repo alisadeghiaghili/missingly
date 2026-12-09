@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `shadow_long` no longer corrupts its output for DataFrames with duplicate
+  index labels. Its per-cell `df.loc[idx, col]` loop returned a *Series* (not a
+  scalar) for a duplicated label, placing Series objects into the `value` and
+  `missing` columns. It now iterates each column positionally (`.items()`),
+  yielding one scalar per row; this also avoids the slow per-cell `.loc` lookup
+  (W-15).
 - The legacy/experimental shims (`hotelling_test`, `pattern_monotone_test`,
   `missing_correlation_matrix`, `gap_table`, `vis_gap_lengths`, `clean_names`,
   `remove_empty`, `coalesce_columns`, `miss_as_feature`, `chunk_apply`,

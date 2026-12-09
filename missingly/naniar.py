@@ -105,8 +105,11 @@ def shadow_long(
     """
     records = []
     for col in df.columns:
-        for idx in df.index:
-            val = df.loc[idx, col]
+        # Iterate each column positionally.  df.loc[idx, col] returns a Series
+        # (not a scalar) for a duplicated index label, which corrupted the value
+        # and missing columns; .items() yields one scalar per row and also
+        # avoids the slow per-cell .loc lookup.
+        for idx, val in df[col].items():
             is_missing = pd.isna(val)
             if missing_values is not None and not is_missing:
                 is_missing = val in missing_values
