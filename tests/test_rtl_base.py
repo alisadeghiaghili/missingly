@@ -324,6 +324,38 @@ class TestRtlSafeFallbackPaths:
             f"got {result!r}"
         )
 
+    def test_reshaper_failure_is_swallowed(self):
+        """A reshaper that raises is swallowed; _rtl_safe still returns a string."""
+        mock_reshaper = MagicMock()
+        mock_reshaper.reshape.side_effect = ValueError("reshape failed")
+
+        with (
+            patch.object(_base, "_HAVE_RESHAPER", True),
+            patch.object(_base, "_HAVE_BIDI", False),
+            patch.object(_base, "_ar_reshaper", mock_reshaper),
+        ):
+            result = _rtl_safe(self.PERSIAN)
+
+        assert isinstance(result, str)
+        assert result
+        mock_reshaper.reshape.assert_called_once_with(self.PERSIAN)
+
+    def test_bidi_failure_is_swallowed(self):
+        """A bidi that raises is swallowed; _rtl_safe still returns a string."""
+        mock_bidi = MagicMock()
+        mock_bidi.side_effect = ValueError("bidi failed")
+
+        with (
+            patch.object(_base, "_HAVE_RESHAPER", False),
+            patch.object(_base, "_HAVE_BIDI", True),
+            patch.object(_base, "_bidi_get_display", mock_bidi),
+        ):
+            result = _rtl_safe(self.PERSIAN)
+
+        assert isinstance(result, str)
+        assert result
+        mock_bidi.assert_called_once_with(self.PERSIAN)
+
 
 # ---------------------------------------------------------------------------
 # _safe_labels
