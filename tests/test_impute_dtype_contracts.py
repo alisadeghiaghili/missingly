@@ -218,7 +218,10 @@ def test_polyreg_imputes_incomplete_timedelta_target_as_nominal_category() -> No
         result = impute_polyreg(frame, max_iter=2, random_state=0)
     assert not result["gap"].isna().any()
     assert result["gap"].dtype == frame["gap"].dtype
-    observed = set(frame["gap"].dropna().to_numpy())
+    # Normalize both sides to pandas Timedelta: set membership of a raw
+    # ``Timedelta`` against ``np.timedelta64`` hashes inconsistently across
+    # pandas versions (the 3.9 CI stack raised spurious failures).
+    observed = {pd.Timedelta(v) for v in frame["gap"].dropna().to_numpy()}
     assert result.loc[2, "gap"] in observed
 
 
@@ -234,5 +237,5 @@ def test_logreg_imputes_incomplete_binary_timedelta_target() -> None:
     with pytest.warns(FutureWarning):
         result = impute_logreg(frame, max_iter=2, random_state=0)
     assert not result["flag"].isna().any()
-    observed = set(frame["flag"].dropna().to_numpy())
+    observed = {pd.Timedelta(v) for v in frame["flag"].dropna().to_numpy()}
     assert result.loc[0, "flag"] in observed
