@@ -444,7 +444,7 @@ class TestIgnoredParametersWarn:
             frame.miss.miss_cluster()
 
     def test_vis_miss_show_pct_is_honoured_by_plotly(self, frame, monkeypatch):
-        from missingly.visualisation import interactive, static
+        from missingly.visualisation import interactive, matrix_plots
 
         seen: dict = {}
 
@@ -452,7 +452,7 @@ class TestIgnoredParametersWarn:
             seen.update(kwargs)
             return "figure"
 
-        monkeypatch.setattr(static, "_require_plotly", lambda: None)
+        monkeypatch.setattr(matrix_plots, "_require_plotly", lambda: None)
         monkeypatch.setattr(interactive, "_vis_miss_plotly", _fake)
         with warnings.catch_warnings():
             warnings.simplefilter("error")

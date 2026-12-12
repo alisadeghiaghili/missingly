@@ -139,7 +139,9 @@ def test_heatmap_forwards_validated_semantics_to_plotly_backend(monkeypatch) -> 
         captured.update(kwargs)
         return sentinel
 
-    monkeypatch.setattr(static, "_require_plotly", lambda: None)
+    monkeypatch.setattr(
+        "missingly.visualisation.matrix_plots._require_plotly", lambda: None
+    )
     monkeypatch.setattr(
         "missingly.visualisation.interactive._heatmap_plotly",
         return_plotly_sentinel,
@@ -217,6 +219,7 @@ def test_clustering_fallback_warns_for_recoverable_value_error(
     function_name,
 ) -> None:
     """Degenerate cluster input keeps source order and exposes the fallback."""
+
     def fail_linkage(*args, **kwargs):
         """Reproduce scipy's recoverable invalid-distance error."""
         raise ValueError("synthetic invalid linkage input")
@@ -240,6 +243,7 @@ def test_clustering_does_not_hide_unexpected_backend_errors(
     function_name,
 ) -> None:
     """Unexpected clustering errors are programming errors, not fallback cases."""
+
     def fail_linkage(*args, **kwargs):
         """Reproduce an unsupported backend failure."""
         raise RuntimeError("unexpected linkage backend failure")
