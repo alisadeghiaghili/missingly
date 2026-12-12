@@ -82,6 +82,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `impute_logreg`, `impute_polyreg` and the `impute_polr` multinomial
+  fallback no longer pass raw `datetime64`/`timedelta64` targets to
+  `LogisticRegression`. scikit-learn 1.10 probes the encoded label uniques
+  with `is_scalar_nan`, and `isinstance(np.timedelta64, numbers.Real)` is
+  `True`, so an incomplete temporal target in the deprecated
+  nominal-category path raised an uncaught `TypeError`
+  (`float() argument must be ... not 'datetime.timedelta'`). Temporal
+  targets are now encoded to sorted category codes before the fit and the
+  predictions are decoded back, which is exactly what `LabelEncoder` did
+  internally — outputs on scikit-learn < 1.10 are unchanged (verified on
+  1.7.2/1.9.1/1.10.0; golden suite green on every recorded stack). Two
+  regression tests cover the polyreg and logreg paths (issue #128, W-51).
 - Visualisation functions no longer drop data silently. `vis_parallel_coords`
   now warns when it skips rows with fewer than two valid numeric values (a
   line needs two points), and `vis_miss_fct` / `vis_miss_by_group` now warn

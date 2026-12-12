@@ -13,9 +13,11 @@ from missingly.impute import (
     _require_observed,
     impute_gb,
     impute_knn,
+    impute_logreg,
     impute_mean,
     impute_mice,
     impute_pmm,
+    impute_polyreg,
     impute_rf,
 )
 
@@ -195,3 +197,42 @@ def test_assign_labels_casts_to_extension_dtypes_and_passes_numpy_through() -> N
     _assign_labels(frame, mask, "f", np.array([2.0]))
     assert frame["n"].tolist() == [1, 7]
     assert frame["f"].tolist() == [1.0, 2.0]
+
+
+def test_polyreg_imputes_incomplete_timedelta_target_as_nominal_category() -> None:
+    """The deprecated temporal-target path survives sklearn 1.10 (issue #128).
+
+    sklearn >= 1.10 probes LabelEncoder uniques with ``is_scalar_nan`` and
+    crashes on ``numpy.timedelta64``; the target must be encoded to sorted
+    category codes before the fit. The imputed value is an observed
+    timedelta (nominal category), and the dtype is preserved.
+    """
+    frame = pd.DataFrame(
+        {
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0],
+            "gap": pd.to_timedelta([1, 2, 3, 4, 5], unit="D"),
+        }
+    )
+    frame.loc[2, "gap"] = pd.NaT
+    with pytest.warns(FutureWarning):
+        result = impute_polyreg(frame, max_iter=2, random_state=0)
+    assert not result["gap"].isna().any()
+    assert result["gap"].dtype == frame["gap"].dtype
+    observed = set(frame["gap"].dropna().to_numpy())
+    assert result.loc[2, "gap"] in observed
+
+
+def test_logreg_imputes_incomplete_binary_timedelta_target() -> None:
+    """A binary temporal target goes through the same safe encoding (#128)."""
+    frame = pd.DataFrame(
+        {
+            "x": [1.0, 2.0, 3.0, 4.0],
+            "flag": pd.to_timedelta([1, 2, 1, 2], unit="D"),
+        }
+    )
+    frame.loc[0, "flag"] = pd.NaT
+    with pytest.warns(FutureWarning):
+        result = impute_logreg(frame, max_iter=2, random_state=0)
+    assert not result["flag"].isna().any()
+    observed = set(frame["flag"].dropna().to_numpy())
+    assert result.loc[0, "flag"] in observed

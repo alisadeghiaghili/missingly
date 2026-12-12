@@ -372,6 +372,50 @@ def _assign_labels(
     result.loc[mask, col] = labels
 
 
+def _temporal_target_codes(
+    y_obs: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Encode a temporal target to sorted category codes for estimators.
+
+    The deprecated nominal-category path of the conditional imputers can
+    leave a ``datetime64``/``timedelta64`` target in the modelled frame.
+    Raw temporal labels must not reach ``LogisticRegression``: scikit-learn
+    1.10 probes the encoded uniques with ``is_scalar_nan`` and crashes on
+    ``numpy.timedelta64`` because ``isinstance(np.timedelta64,
+    numbers.Real)`` is ``True`` (issue #128). Sorting to integer codes is
+    exactly what ``LabelEncoder`` does internally, so the fitted model —
+    and the imputed output on older scikit-learn — is unchanged.
+
+    Parameters
+    ----------
+    y_obs : np.ndarray
+        Observed (non-missing) target values of one column.
+
+    Returns
+    -------
+    tuple
+        ``(codes, uniques)`` when ``y_obs.dtype.kind`` is ``"M"`` or
+        ``"m"`` (``datetime64``/``timedelta64``); otherwise ``(y_obs, None)``
+        so non-temporal targets keep their previous behaviour.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> y = np.array([np.timedelta64(2, "D"), np.timedelta64(1, "D")])
+    >>> codes, uniques = _temporal_target_codes(y)
+    >>> codes.tolist()
+    [1, 0]
+    >>> bool((uniques[codes] == y).all())
+    True
+    >>> _temporal_target_codes(np.array(["a", "b"]))
+    (array(['a', 'b'], dtype='<U1'), None)
+    """
+    if y_obs.dtype.kind not in ("M", "m"):
+        return y_obs, None
+    uniques = np.unique(y_obs)
+    return np.searchsorted(uniques, y_obs), uniques
+
+
 def _fill_nan_with_col_means(X: np.ndarray) -> np.ndarray:
     """Replace NaN entries in a 2-D array with column means.
 
@@ -2419,16 +2463,19 @@ def impute_logreg(
             X_obs_clean, X_miss_clean = _fill_feature_matrix(X_obs_enc, X_miss_enc)
 
             y_obs = result.loc[observed_mask, col].values
+            y_fit, y_uniques = _temporal_target_codes(y_obs)
 
             model = LogisticRegression(random_state=sklearn_seed, max_iter=1000)
             try:
-                model.fit(X_obs_clean, y_obs)
+                model.fit(X_obs_clean, y_fit)
                 y_pred_proba = model.predict_proba(X_miss_clean)[:, 1]
                 imputed = np.where(
                     y_pred_proba > rng.random(len(y_pred_proba)),
                     model.classes_[1],
                     model.classes_[0],
                 )
+                if y_uniques is not None:
+                    imputed = y_uniques[imputed]
                 _assign_labels(result, missing_mask, col, imputed)
             except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
                 if effective_strict:
@@ -2570,11 +2617,14 @@ def impute_polyreg(
             X_obs_clean, X_miss_clean = _fill_feature_matrix(X_obs_enc, X_miss_enc)
 
             y_obs = result.loc[observed_mask, col].values
+            y_fit, y_uniques = _temporal_target_codes(y_obs)
 
             model = LogisticRegression(random_state=sklearn_seed, max_iter=1000)
             try:
-                model.fit(X_obs_clean, y_obs)
+                model.fit(X_obs_clean, y_fit)
                 y_pred = model.predict(X_miss_clean)
+                if y_uniques is not None:
+                    y_pred = y_uniques[y_pred]
                 _assign_labels(result, missing_mask, col, y_pred)
             except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
                 if effective_strict:
@@ -2781,10 +2831,13 @@ def impute_polr(
                     )
 
             if not imputed_ok:
+                y_fit, y_uniques = _temporal_target_codes(y_obs)
                 model = LogisticRegression(random_state=sklearn_seed, max_iter=1000)
                 try:
-                    model.fit(X_obs_clean, y_obs)
+                    model.fit(X_obs_clean, y_fit)
                     y_pred = model.predict(X_miss_clean)
+                    if y_uniques is not None:
+                        y_pred = y_uniques[y_pred]
                     _assign_labels(result, missing_mask, col, y_pred)
                 except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
                     if effective_strict:
