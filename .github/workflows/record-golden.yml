@@ -1,0 +1,70 @@
+name: Record golden stack values
+
+# One-shot maintenance workflow for the golden characterisation suite.
+#
+# The golden values in tests/golden/impute_float64_golden.json are keyed by
+# software stack (numpy major.minor, pandas major, scikit-learn major.minor).
+# When an imputation behaviour change intentionally alters outputs, the
+# affected entries must be re-recorded on every recorded stack.  This workflow
+# runs tests/golden/capture_golden.py on the same dependency resolution the
+# CI test job uses (pip install -e '.[test,all]' on ubuntu-24.04), one job per
+# Python version, and uploads one JSON artifact per resolved stack.
+#
+# Merge rule (see CONTRIBUTING.md, "Golden output tests"):
+#   - existing recorded stack  -> merge ONLY the intentionally changed cases
+#     (e.g. the "pmm" entries after the W-05/F-003 fix); every other entry of
+#     an existing stack is a deliberate characterisation lock;
+#   - new stack key            -> merge the whole payload so the golden test
+#     stops hard-failing on that stack.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record golden (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[test,all]'
+
+      - name: Record golden values for the resolved stack
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+
+          sys.path.insert(0, "tests/golden")
+          from capture_golden import capture, stack_key
+
+          key = stack_key()
+          print(f"recorded stack: {key}")
+          with open(f"golden-{key}.json", "w", encoding="utf-8") as handle:
+              json.dump(capture(), handle, indent=1)
+          PY
+
+      - name: Upload recorded golden
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
+        with:
+          name: golden-py${{ matrix.python-version }}
+          path: golden-*.json
+          if-no-files-found: error
