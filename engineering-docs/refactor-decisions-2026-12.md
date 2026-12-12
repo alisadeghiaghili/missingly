@@ -1,0 +1,65 @@
+# Refactoring decision record — missingly
+
+**2026-12-12** · Status: decisions approved; execution not started · Repository pin: `d4ab42a7c9a70c7f862da6d44272ca1c491ac82f` (clean working tree)
+
+[فارسی](refactor-decisions-2026-12.fa.md) | **English** | [Deutsch](refactor-decisions-2026-12.de.md)
+
+## 1. Background
+
+`missingly` (version 2.0.0, license BUSL-1.1) is a Python package for diagnosing, visualising, and imputing missing data in pandas DataFrames. On 2026-12-12 its architecture was mapped with Archify and a static analysis<sup id="fnref-static-analysis"><a href="#fn-static-analysis">1</a></sup> was run on the pinned commit. This record captures the approved refactoring decisions so they survive outside the chat session.
+
+## 2. Architecture diagram
+
+- The interactive diagram is stored at [diagrams/missingly-architecture.html](diagrams/missingly-architecture.html); the editable candidate lives at `.archify/architecture-missingly-20261212-142700/candidate.json`.
+- It shows 17 components and 30 relationships in two regions — "Analysis & visualisation" and "Imputation engine" — plus the external `scikit-learn` and `matplotlib/seaborn` (+Plotly) dependencies.
+- Every component carries source references; 35 references were verified against the pinned commit.
+- The analysis workbench (findings, Atlas, AI tasks) is at `.archify/code-analysis-missingly-20261212-150500/analysis/repo.analysis.html`.
+
+<details>
+<summary>Regenerating the diagram</summary>
+
+The full command is preserved with the candidate file; the output is rewritten to the diagram path:
+
+```bash
+node <archify>/bin/archify.mjs finalize architecture \
+  .archify/architecture-missingly-20261212-142700/candidate.json \
+  engineering-docs/diagrams/missingly-architecture.html \
+  --repo-root . --quality showcase --json
+```
+
+</details>
+
+## 3. Analysis findings
+
+The analysis ran on the working tree with the Python adapter (pyright-parser, Python 3.14 syntax) and found 21 findings — 0 errors, 4 warnings, 17 info — with no import cycles<sup id="fnref-import-cycle"><a href="#fn-import-cycle">2</a></sup>. Coverage: 36 package files analysed, 110 test/generated files excluded by role; rules run: `coupling/import-cycle`, `coupling/cycle`, `coupling/hub`, `coupling/concentration`, `coupling/internal-leak`, `complexity/function`. Limits: this is a static analysis<sup id="fnref-static-analysis-2"><a href="#fn-static-analysis">1</a></sup> — no tests or runtime checks were executed; 775 external symbols are unresolved (third-party libraries); `docs-source`, `manual_tests`, and `tools` are outside the diagram.
+
+| # | Finding | Location |
+|---|---|---|
+| W1 | `impute_mice` has cyclomatic complexity<sup id="fnref-cyclomatic-complexity"><a href="#fn-cyclomatic-complexity">3</a></sup> 36 across 346 lines | `missingly/impute.py:1678` |
+| W2 | `impute.py` is 3432 lines (threshold 1500) | `missingly/impute.py` |
+| W3 | `static.py` is 2721 lines (threshold 1500) | `missingly/visualisation/static.py` |
+| W4 | `_canonical_json` has cyclomatic complexity 32 across 71 lines | `missingly/provenance.py:29` |
+
+## 4. Decisions (priority order)
+
+1. **Move shared helpers into `_dtypes.py`.** `hotdeck.py` (`hotdeck.py:64`) and `transformer.py` (`transformer.py:98-102`) currently import private helpers from `impute.py` (`_normalize_missing`, `_restore_categorical_dtype`, `_fill_nan_with_col_means`, `_LEGACY_ENCODED`). Moving them into the internal dtype layer removes the reverse dependency and shrinks `impute.py`.
+2. **Split `visualisation/static.py` by plot family** — matrix plots, summary/percentage plots, and special plots (upset, parallel coordinates). The `visualise.py` facade and the public re-exports stay unchanged, so the public API does not move.
+3. **Extract the MICE engine into `mice.py` only when FCS behaviour is going to change.** Otherwise `impute_mice` stays in place with targeted tests; the separable branches are temporal-target encoding, the categorical ordinal-encoding path, the numeric Bayesian-ridge fit, and the FCS loop.
+4. **Replace the if/elif chain in `_canonical_json` with a dtype→handler dispatch table.** The function is self-contained (no incoming callers), so the change is cheap and covered by the existing provenance tests.
+
+**Safety rule for every step:** the golden tests<sup id="fnref-golden-test"><a href="#fn-golden-test">4</a></sup> under `tests/golden/` — including the frozen oracle `tests/golden/legacy_transformer.py` — must keep passing, and the project test suite runs after each step.
+
+## 5. Agreed execution scope (2026-12-12)
+
+- Items 1 and 2 are approved for execution now: both are mechanical and covered by existing tests.
+- Items 3 and 4 are deferred until a concrete reason exists — an FCS behaviour change for item 3, a provenance change for item 4.
+
+---
+
+<p id="fn-static-analysis" dir="ltr" align="left"><strong>1.</strong> <bdi>Static analysis</bdi> — examining source code without executing it. Findings are maintenance signals, not proof of runtime defects. <a href="#fnref-static-analysis" aria-label="Back to text">↩</a></p>
+
+<p id="fn-import-cycle" dir="ltr" align="left"><strong>2.</strong> <bdi>Import cycle</bdi> — module A imports module B and B imports A, directly or transitively, so they cannot load or be reasoned about independently. The analysis found none in this package. <a href="#fnref-import-cycle" aria-label="Back to text">↩</a></p>
+
+<p id="fn-cyclomatic-complexity" dir="ltr" align="left"><strong>3.</strong> <bdi>Cyclomatic complexity</bdi> — the number of independent paths through a function (roughly, decision points plus one). Higher values are harder to read and to test fully. <a href="#fnref-cyclomatic-complexity" aria-label="Back to text">↩</a></p>
+
+<p id="fn-golden-test" dir="ltr" align="left"><strong>4.</strong> <bdi>Golden test</bdi> — a test that pins the output of a reference implementation; after a refactor the recorded values must still match. <a href="#fnref-golden-test" aria-label="Back to text">↩</a></p>
