@@ -49,6 +49,23 @@ result into the JSON file:
 python tests/golden/capture_golden.py out.json
 ```
 
+The **Record golden stack values** workflow (`.github/workflows/record-golden.yml`,
+manual dispatch) records every Python-version stack the CI test job can resolve
+on the same `pip install -e '.[test,all]'` resolution CI uses, and uploads one
+JSON artifact per resolved stack. After an intentional behaviour change that
+alters golden outputs (for example W-05/F-003 changed PMM donor selection):
+
+1. Dispatch the workflow on the branch containing the change.
+2. Download the artifacts; each run prints and names its `stack_key`.
+3. Merge into `impute_float64_golden.json` using this rule:
+   - **existing recorded stack** — merge only the intentionally changed cases
+     (e.g. only the `pmm` entry); every other entry of an existing stack is a
+     deliberate characterisation lock and must stay untouched;
+   - **new stack key** — merge the whole payload so the golden test stops
+     hard-failing on that stack.
+4. Re-run the golden tests on the development stack and commit the merged JSON
+   together with the behaviour change's re-record note in the test docstring.
+
 Comparison allows 1e-12 relative/absolute difference, which absorbs platform
 math-library rounding only. See the docstring of
 `tests/golden/test_impute_float64_golden.py` for the re-recording policy.

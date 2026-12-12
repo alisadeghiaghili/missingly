@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added the manual **Record golden stack values** workflow
+  (`.github/workflows/record-golden.yml`). It runs
+  `tests/golden/capture_golden.py` on every Python version of the CI matrix
+  with the same `pip install -e '.[test,all]'` resolution the test job uses and
+  uploads one JSON artifact per resolved stack, so the golden matrix can be
+  re-recorded on the stacks CI actually exercises after an intentional
+  behaviour change. The workflow is covered by the existing action-pinning
+  gate, and CONTRIBUTING.md documents the merge rule (changed cases only for
+  existing stacks; whole payload for new stack keys) (W-36).
 - The domain exception hierarchy is now part of the top-level public API:
   `MissinglyError` and its subclasses are exported from `missingly` and
   listed in `__all__`, so `from missingly import MissinglyError` works as
