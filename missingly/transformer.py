@@ -83,7 +83,10 @@ from sklearn.ensemble import (
 from sklearn.preprocessing import OrdinalEncoder
 
 from ._dtypes import (
+    _LEGACY_ENCODED,
     _OPAQUE_REASONS,
+    _fill_nan_with_col_means,
+    _restore_categorical_dtype,
     ColumnKind,
     classify_column,
     classify_frame,
@@ -95,11 +98,6 @@ from ._dtypes import (
     to_float_array,
 )
 from .exceptions import InsufficientDataError, UnsupportedDtypeError
-from .impute import (
-    _LEGACY_ENCODED,
-    _fill_nan_with_col_means,
-    _restore_categorical_dtype,
-)
 
 
 _VALID_STRATEGIES = frozenset(

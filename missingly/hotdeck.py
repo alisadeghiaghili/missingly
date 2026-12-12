@@ -61,7 +61,7 @@ from missingly._validation import (
     validate_positive_int,
 )
 from missingly.config import config as _config
-from missingly.impute import _normalize_missing, _restore_categorical_dtype
+from missingly._dtypes import _normalize_missing, _restore_categorical_dtype
 
 
 __all__ = [

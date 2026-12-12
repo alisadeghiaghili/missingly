@@ -677,3 +677,89 @@ def _output_order(
     numeric = list(original.select_dtypes(include=[np.number]).columns)
     rest = [label for label in original.columns if label not in numeric]
     return [label for label in numeric + rest if label in columns]
+
+
+# ---------------------------------------------------------------------------
+# Shared missing-value helpers — used by impute.py, hotdeck.py and
+# transformer.py; kept here so those modules do not import impute internals.
+# ---------------------------------------------------------------------------
+# Opaque dtypes the previous release imputed without error; they now only warn.
+_LEGACY_ENCODED = frozenset({ColumnKind.DATETIME})
+
+
+def _normalize_missing(df: pd.DataFrame) -> pd.DataFrame:
+    """Replace Python ``None`` with ``np.nan`` in object columns."""
+    df = df.copy()
+    obj_cols = df.select_dtypes(include=["object", "string"]).columns
+    if len(obj_cols):
+        df[obj_cols] = df[obj_cols].where(df[obj_cols].notna(), other=np.nan)
+    return df
+
+
+def _fill_nan_with_col_means(x: np.ndarray) -> np.ndarray:
+    """Replace NaN entries in a 2-D array with column means.
+
+    Used by GradientBoosting imputers which do not natively accept NaN in
+    their feature matrices.
+
+    Parameters
+    ----------
+    x : np.ndarray of shape (n_samples, n_features)
+        Array that may contain NaN values.
+
+    Returns
+    -------
+    np.ndarray
+        Copy of *x* with NaN replaced by per-column means.
+        Columns that are entirely NaN are filled with ``0.0``.
+    """
+    x = x.copy()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)
+        col_means = np.nanmean(x, axis=0)
+    col_means = np.where(np.isnan(col_means), 0.0, col_means)
+    nan_mask = np.isnan(x)
+    x[nan_mask] = np.take(col_means, np.where(nan_mask)[1])
+    return x
+
+
+def _restore_categorical_dtype(
+    series: pd.Series,
+    orig_dtype,
+) -> pd.Series:
+    """Restore a Series to its original categorical or plain dtype.
+
+    Safer than ``series.astype(orig_dtype)`` for CategoricalDtype because
+    it reconstructs the Categorical explicitly, preserving the ``ordered``
+    flag without crashing when new values appear.
+
+    Parameters
+    ----------
+    series : pd.Series
+        Imputed series (dtype may be object/string after SimpleImputer).
+    orig_dtype : dtype
+        Original dtype of the column before imputation.
+
+    Returns
+    -------
+    pd.Series
+        Series with dtype restored as closely as possible.
+
+    Examples
+    --------
+    >>> restored = _restore_categorical_dtype(
+    ...     pd.Series(["low", "high"]), pd.StringDtype()
+    ... )
+    >>> str(restored.dtype)
+    'string'
+    """
+    if hasattr(orig_dtype, "categories"):
+        ordered = getattr(orig_dtype, "ordered", False)
+        return pd.Series(
+            pd.Categorical(series, categories=orig_dtype.categories, ordered=ordered),
+            index=series.index,
+        )
+    try:
+        return series.astype(orig_dtype)
+    except (ValueError, TypeError):
+        return series
