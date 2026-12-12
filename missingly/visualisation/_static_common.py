@@ -120,7 +120,9 @@ def _warn_ignored_on_plotly(func: Callable[..., Any], **given: Any) -> None:
 
     Examples
     --------
-    >>> _warn_ignored_on_plotly(bar, color="#4C72B0")
+    >>> def _demo(color="#4C72B0"):
+    ...     pass
+    >>> _warn_ignored_on_plotly(_demo, color="#4C72B0")
     """
     parameters = inspect.signature(func).parameters
     ignored = sorted(
@@ -334,8 +336,8 @@ def _guarded(
     >>> @_guarded(raises=frozenset({_ZERO_ROWS}))
     ... def _demo(df):
     ...     return df
-    >>> _demo(pd.DataFrame({"a": [1.0]})).shape
-    (1, 1)
+    >>> _demo(pd.DataFrame({"a": [1.0, float("nan")]})).shape
+    (2, 1)
     """
 
     def decorate(func: _FuncT) -> _FuncT:
