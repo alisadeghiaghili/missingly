@@ -23,7 +23,6 @@
     "missingly/visualisation/__init__.py",
     "missingly/visualisation/_base.py",
     "missingly/visualisation/interactive.py",
-    "missingly/visualisation/static.py",
     "missingly/visualise.py",
     "tests/fixtures/mice_numeric_fcs/generate_missingly_reference.py",
     "tests/fixtures/mice_numeric_fcs/validate_mice_reference.py",
@@ -58,7 +57,6 @@
     "tests/test_rtl_fallback.py",
     "tests/test_simulate.py",
     "tests/test_standalone_imputers.py",
-    "tests/test_static_visualisation_contracts.py",
     "tests/test_statistical_conformance.py",
     "tests/test_stats.py",
     "tests/test_summary.py",
@@ -330,6 +328,12 @@
       "UP035": 2,
       "UP037": 7
     },
+    "missingly/visualisation/_static_common.py": {
+      "PD003": 3,
+      "TRY301": 1,
+      "UP006": 1,
+      "UP035": 1
+    },
     "missingly/visualisation/interactive.py": {
       "E501": 3,
       "E731": 2,
@@ -342,23 +346,37 @@
       "UP037": 9,
       "UP045": 9
     },
-    "missingly/visualisation/static.py": {
-      "E501": 13,
-      "E702": 1,
-      "PD003": 13,
-      "PD011": 4,
-      "PLC0415": 15,
+    "missingly/visualisation/matrix_plots.py": {
+      "PD003": 1,
+      "PD011": 3,
+      "PLC0415": 10,
       "PLR0912": 2,
       "PLR0913": 1,
-      "PLR2004": 6,
-      "RUF003": 15,
+      "PLR2004": 4,
+      "RUF003": 2,
+      "RUF059": 8,
+      "TRY003": 2
+    },
+    "missingly/visualisation/special_plots.py": {
+      "PD003": 2,
+      "PD011": 1,
+      "PLC0415": 2,
+      "PLR2004": 1,
+      "RUF003": 5,
       "RUF005": 1,
-      "RUF059": 20,
-      "TRY003": 6,
-      "TRY301": 1,
-      "UP006": 3,
-      "UP035": 2,
-      "UP045": 5
+      "RUF059": 3,
+      "TRY003": 4,
+      "UP006": 2,
+      "UP035": 1,
+      "UP045": 4
+    },
+    "missingly/visualisation/summary_plots.py": {
+      "PD003": 7,
+      "PLC0415": 3,
+      "PLR2004": 1,
+      "RUF003": 8,
+      "RUF059": 9,
+      "UP045": 1
     },
     "missingly/visualise.py": {
       "RUF002": 3,

@@ -214,7 +214,7 @@ def test_every_public_static_function_is_covered() -> None:
         name
         for name, value in vars(static).items()
         if inspect.isfunction(value)
-        and value.__module__ == static.__name__
+        and value.__module__.startswith("missingly.visualisation")
         and not name.startswith("_")
     )
     assert public == sorted(PUBLIC_FUNCTIONS)

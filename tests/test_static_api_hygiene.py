@@ -82,12 +82,12 @@ RAISING = {"upset"}
 
 
 def _public_functions() -> set[str]:
-    """Return the names of the public functions defined in ``static``."""
+    """Return the names of the public functions reachable through ``static``."""
     return {
         name
         for name, obj in vars(static).items()
         if inspect.isfunction(obj)
-        and obj.__module__ == static.__name__
+        and obj.__module__.startswith("missingly.visualisation")
         and not name.startswith("_")
     }
 
