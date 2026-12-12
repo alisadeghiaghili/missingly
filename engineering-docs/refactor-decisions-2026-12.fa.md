@@ -63,6 +63,8 @@
 <li>موارد ۳ و ۴ تا وجود یک دلیل مشخص به تعویق می‌مانند — برای مورد ۳ تغییر رفتار FCS و برای مورد ۴ تغییر در provenance.</li>
 </ul>
 
+<p dir="rtl" align="right"><strong>وضعیت اجرا (۲۰۲۶-۱۲-۱۲):</strong> موارد ۱ و ۲ اجرا و در <code dir="ltr">main</code> ادغام شدند (کامیت‌های <code dir="ltr">4bd06f6</code> و <code dir="ltr">193b219</code>/<code dir="ltr">034c87a</code>). افزون بر اینها، قطعیت انتخاب اهداکننده در hot-deck وزنی برای tieهای مسافتی اصلاح شد (<code dir="ltr">e41fa07</code>) تا خروجی با seed ثابت روی همهٔ stackهای پشتیبانی‌شده یکسان بماند. موارد ۳ و ۴ همچنان به تعویق افتاده‌اند.</p>
+
 <hr>
 
 <p id="fn-static-analysis" dir="rtl" align="right"><strong>۱.</strong> <bdi dir="ltr">Static analysis</bdi> — بررسی کد منبع بدون اجرای آن. یافته‌ها سیگنال نگهداشت‌اند، نه اثبات نقص زمان اجرا. <a href="#fnref-static-analysis" aria-label="بازگشت به متن">↩</a></p>

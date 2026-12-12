@@ -54,6 +54,8 @@ Die Analyse lief auf dem Arbeitsverzeichnis mit dem Python-Adapter (pyright-pars
 - Punkte 1 und 2 sind jetzt zur Ausführung freigegeben: beide sind mechanisch und durch bestehende Tests abgedeckt.
 - Punkte 3 und 4 bleiben bis zu einem konkreten Anlass zurückgestellt — für Punkt 3 eine FCS-Verhaltensänderung, für Punkt 4 eine Provenance-Änderung.
 
+**Ausführungsstatus (2026-12-12):** Punkte 1 und 2 wurden ausgeführt und nach `main` gemergt (Commits `4bd06f6` und `193b219`/`034c87a`). Zusätzlich wurde die Geber-Auswahl im gewichteten Hot-Deck für Distanz-Gleichstände deterministisch gemacht (`e41fa07`), damit ein fester Seed auf allen unterstützten Stacks die gleiche Ausgabe liefert. Punkte 3 und 4 bleiben zurückgestellt.
+
 ---
 
 <p id="fn-static-analysis" dir="ltr" align="left"><strong>1.</strong> <bdi>Static analysis</bdi> — Untersuchung des Quellcodes ohne seine Ausführung. Befunde sind Wartungssignale, kein Beweis für Laufzeitfehler. <a href="#fnref-static-analysis" aria-label="Zurück zum Text">↩</a></p>

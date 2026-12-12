@@ -28,7 +28,7 @@ author = 'Ali Sadeghi Aghili'
 # Keep in sync with missingly/_version.py, the package's single source of
 # truth; test_packaging_contract.py enforces this.
 version = '2.0'
-release = '2.0.0'
+release = '2.0.1'
 
 # -- General configuration ---------------------------------------------------
 

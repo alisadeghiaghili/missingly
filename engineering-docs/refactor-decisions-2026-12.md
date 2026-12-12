@@ -54,6 +54,8 @@ The analysis ran on the working tree with the Python adapter (pyright-parser, Py
 - Items 1 and 2 are approved for execution now: both are mechanical and covered by existing tests.
 - Items 3 and 4 are deferred until a concrete reason exists — an FCS behaviour change for item 3, a provenance change for item 4.
 
+**Execution status (2026-12-12):** Items 1 and 2 were executed and merged into `main` (commits `4bd06f6` and `193b219`/`034c87a`). In addition, weighted hot-deck donor selection was made deterministic for distance ties (`e41fa07`) so a fixed seed yields the same output on every supported stack. Items 3 and 4 remain deferred.
+
 ---
 
 <p id="fn-static-analysis" dir="ltr" align="left"><strong>1.</strong> <bdi>Static analysis</bdi> — examining source code without executing it. Findings are maintenance signals, not proof of runtime defects. <a href="#fnref-static-analysis" aria-label="Back to text">↩</a></p>

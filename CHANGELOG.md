@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-12
+
 ### Security
 
 - HTML report escaping is locked by tests: the Jinja2 environment used by
@@ -18,11 +20,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The Sphinx documentation version now matches the package:
-  `docs/source/conf.py` reports `2.0.0` (it still said `1.0.0` while the
-  package is `2.0.0`), and a new packaging-contract test asserts that
-  `conf.py`'s `release` equals `missingly.__version__` so the two cannot
-  drift apart again (W-19 preparation).
+- Internal refactoring with no public API change: the four shared missing-value
+  helpers (`_LEGACY_ENCODED`, `_normalize_missing`, `_fill_nan_with_col_means`,
+  `_restore_categorical_dtype`) moved from `missingly/impute.py` to the internal
+  dtype layer `missingly/_dtypes.py`. `hotdeck.py` and `transformer.py` now
+  import them from there instead of reaching into `impute.py` internals, and
+  `impute.py` re-exports them so the frozen golden oracle and existing import
+  paths keep working.
+- `missingly/visualisation/static.py` (2721 lines) was split into plot-family
+  modules — `matrix_plots.py`, `summary_plots.py` and `special_plots.py` — with
+  the shared guard/plumbing in `_static_common.py`. `static.py` remains the
+  public facade (same 23 names, same `__all__`), so `missingly.visualise` and
+  every public import path are unchanged. The ruff baseline was re-keyed for
+  the new files and lint debt went down (13 over-long lines removed by
+  formatting).
+- The Sphinx documentation version now matches the package: `docs/source/conf.py`
+  reports the package version (it still said `1.0.0` after the package moved to
+  the 2.x line), and a new packaging-contract test asserts that `conf.py`'s
+  `release` equals `missingly.__version__` so the two cannot drift apart again
+  (W-19 preparation).
 - Added the manual **Record golden stack values** workflow
   (`.github/workflows/record-golden.yml`). It runs
   `tests/golden/capture_golden.py` on every Python version of the CI matrix
@@ -87,6 +103,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Weighted hot-deck (`impute_hotdeck_weighted`) no longer depends on NumPy's
+  implementation-defined `argpartition` order when candidate donors are equally
+  distant. The donor pool is now ordered canonically (distance ascending, then
+  position ascending), so a fixed `random_state` yields the same imputed values
+  on every supported stack. The seeded characterisation test was re-pinned to
+  the canonical output; the previous pin flipped on NumPy 2.x stacks.
 - Visualisation functions no longer drop data silently. `vis_parallel_coords`
   now warns when it skips rows with fewer than two valid numeric values (a
   line needs two points), and `vis_miss_fct` / `vis_miss_by_group` now warn
