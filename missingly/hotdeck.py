@@ -258,6 +258,11 @@ def _pick_inverse_distance_donor(
         top_k_idx = np.argpartition(dists, k - 1)[:k]
     else:
         top_k_idx = np.arange(len(dists))
+    # Canonical pool order: distance ascending, then position ascending.
+    # ``argpartition`` leaves equal distances in an implementation-defined
+    # order that has changed across NumPy versions, which would make the
+    # seeded draw below version-dependent; sorting restores determinism.
+    top_k_idx = top_k_idx[np.lexsort((top_k_idx, dists[top_k_idx]))]
     top_k_dists = dists[top_k_idx]
     # Inverse-distance weights; ties / zero distances fall back to uniform.
     inv = 1.0 / (top_k_dists + 1e-10)

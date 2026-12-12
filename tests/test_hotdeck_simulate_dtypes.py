@@ -103,11 +103,16 @@ def test_characterization_sequential_hotdeck_float_object_frame():
 
 
 def test_characterization_weighted_hotdeck_float_object_frame():
+    # The last missing ``cat`` cell is a distance tie (donors 5 and 7 are both
+    # 1/7 away). The donor pool is now ordered canonically (distance ascending,
+    # then position ascending) instead of NumPy's implementation-defined
+    # ``argpartition`` order, so this seeded draw is identical on every
+    # supported stack; re-pinned to the canonical output.
     expected = pd.DataFrame(
         {
             "x": [1.0, 1.0, 3.0, 4.0, 3.0, 6.0, 7.0, 8.0],
             "y": [10.0, 20.0, 50.0, 40.0, 50.0, 40.0, 70.0, 80.0],
-            "cat": ["a", "a", "b", "a", "b", "a", "a", "b"],
+            "cat": ["a", "a", "b", "a", "b", "a", "b", "b"],
         }
     )
     result = impute_hotdeck_weighted(_hotdeck_frame(), n_donors=2, random_state=0)
