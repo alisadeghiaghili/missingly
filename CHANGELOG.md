@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Sphinx documentation version now matches the package:
+  `docs/source/conf.py` reports `2.0.0` (it still said `1.0.0` while the
+  package is `2.0.0`), and a new packaging-contract test asserts that
+  `conf.py`'s `release` equals `missingly.__version__` so the two cannot
+  drift apart again (W-19 preparation).
 - Added the manual **Record golden stack values** workflow
   (`.github/workflows/record-golden.yml`). It runs
   `tests/golden/capture_golden.py` on every Python version of the CI matrix

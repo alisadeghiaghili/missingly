@@ -25,8 +25,10 @@ project = 'missingly'
 copyright = '2026, Ali Sadeghi Aghili'
 author = 'Ali Sadeghi Aghili'
 
-version = '1.0'
-release = '1.0.0'
+# Keep in sync with missingly/_version.py, the package's single source of
+# truth; test_packaging_contract.py enforces this.
+version = '2.0'
+release = '2.0.0'
 
 # -- General configuration ---------------------------------------------------
 
