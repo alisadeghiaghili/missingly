@@ -54,7 +54,7 @@ The analysis ran on the working tree with the Python adapter (pyright-parser, Py
 - Items 1 and 2 are approved for execution now: both are mechanical and covered by existing tests.
 - Items 3 and 4 are deferred until a concrete reason exists — an FCS behaviour change for item 3, a provenance change for item 4.
 
-**Execution status (2026-12-12):** Items 1 and 2 were executed and merged into `main` (commits `4bd06f6` and `193b219`/`034c87a`). In addition, weighted hot-deck donor selection was made deterministic for distance ties (`e41fa07`) so a fixed seed yields the same output on every supported stack. Items 3 and 4 remain deferred.
+**Execution and release status (2026-12-12):** Items 1 and 2 were executed and merged into `main` (`4bd06f6` and `193b219`/`034c87a`). Two pre-existing blockers on the same path were fixed along the way: deterministic weighted hot-deck donor selection for distance ties (`e41fa07`), and the merge of the temporal-target fix for sklearn 1.10 (`184ab7f`, #128) plus a pandas-version-robust test normalisation (`903a95c`) and release-workflow extras alignment (`fb3c48b`). The full CI matrix went green and version `2.0.1` was published to PyPI and as a GitHub Release (tag `v2.0.1`). Of the analysis findings, the `static.py` size warning is resolved by the split; the `impute_mice` and `_canonical_json` complexity warnings and the `impute.py` size remain (items 3 and 4 stay deferred).
 
 ---
 

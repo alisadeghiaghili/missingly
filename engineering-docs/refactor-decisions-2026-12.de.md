@@ -54,7 +54,7 @@ Die Analyse lief auf dem Arbeitsverzeichnis mit dem Python-Adapter (pyright-pars
 - Punkte 1 und 2 sind jetzt zur Ausführung freigegeben: beide sind mechanisch und durch bestehende Tests abgedeckt.
 - Punkte 3 und 4 bleiben bis zu einem konkreten Anlass zurückgestellt — für Punkt 3 eine FCS-Verhaltensänderung, für Punkt 4 eine Provenance-Änderung.
 
-**Ausführungsstatus (2026-12-12):** Punkte 1 und 2 wurden ausgeführt und nach `main` gemergt (Commits `4bd06f6` und `193b219`/`034c87a`). Zusätzlich wurde die Geber-Auswahl im gewichteten Hot-Deck für Distanz-Gleichstände deterministisch gemacht (`e41fa07`), damit ein fester Seed auf allen unterstützten Stacks die gleiche Ausgabe liefert. Punkte 3 und 4 bleiben zurückgestellt.
+**Ausführungs- und Release-Status (2026-12-12):** Punkte 1 und 2 wurden ausgeführt und nach `main` gemergt (`4bd06f6` und `193b219`/`034c87a`). Auf demselben Weg wurden zwei vorbestehende Blocker behoben: deterministische Geber-Auswahl im gewichteten Hot-Deck bei Distanz-Gleichständen (`e41fa07`) sowie das Mergen des Zeitziel-Fixes für sklearn 1.10 (`184ab7f`, #128) nebst pandas-versionsrobuster Test-Normalisierung (`903a95c`) und Angleichung der Extras im Release-Workflow (`fb3c48b`). Die komplette CI-Matrix wurde grün und Version `2.0.1` auf PyPI sowie als GitHub Release veröffentlicht (Tag `v2.0.1`). Von den Analysebefunden ist die Warnung zur Größe von `static.py` durch die Aufteilung erledigt; die Komplexitätswarnungen für `impute_mice` und `_canonical_json` sowie die Größe von `impute.py` bleiben (Punkte 3 und 4 bleiben zurückgestellt).
 
 ---
 

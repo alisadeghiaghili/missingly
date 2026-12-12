@@ -63,7 +63,7 @@
 <li>موارد ۳ و ۴ تا وجود یک دلیل مشخص به تعویق می‌مانند — برای مورد ۳ تغییر رفتار FCS و برای مورد ۴ تغییر در provenance.</li>
 </ul>
 
-<p dir="rtl" align="right"><strong>وضعیت اجرا (۲۰۲۶-۱۲-۱۲):</strong> موارد ۱ و ۲ اجرا و در <code dir="ltr">main</code> ادغام شدند (کامیت‌های <code dir="ltr">4bd06f6</code> و <code dir="ltr">193b219</code>/<code dir="ltr">034c87a</code>). افزون بر اینها، قطعیت انتخاب اهداکننده در hot-deck وزنی برای tieهای مسافتی اصلاح شد (<code dir="ltr">e41fa07</code>) تا خروجی با seed ثابت روی همهٔ stackهای پشتیبانی‌شده یکسان بماند. موارد ۳ و ۴ همچنان به تعویق افتاده‌اند.</p>
+<p dir="rtl" align="right"><strong>وضعیت اجرا و انتشار (۲۰۲۶-۱۲-۱۲):</strong> موارد ۱ و ۲ اجرا و در <code dir="ltr">main</code> ادغام شدند (<code dir="ltr">4bd06f6</code> و <code dir="ltr">193b219</code>/<code dir="ltr">034c87a</code>). در همین مسیر دو مانع از قبل موجود نیز رفع شد: قطعیت انتخاب اهداکننده در hot-deck وزنی برای tieهای مسافتی (<code dir="ltr">e41fa07</code>)، و ادغام فیکس هدف‌های زمانی برای sklearn 1.10 (<code dir="ltr">184ab7f</code>، #128) به‌همراه نرمال‌سازی تست وابسته به pandas (<code dir="ltr">903a95c</code>) و هم‌ترازی extras در release workflow (<code dir="ltr">fb3c48b</code>). CI کامل سبز شد و نسخهٔ <code dir="ltr">2.0.1</code> روی PyPI و GitHub Release منتشر شد (تگ <code dir="ltr">v2.0.1</code>). از یافته‌های تحلیل، هشدار اندازهٔ <code dir="ltr">static.py</code> با شکستن آن برطرف شد؛ پیچیدگی <code dir="ltr">impute_mice</code> و <code dir="ltr">_canonical_json</code> و اندازهٔ <code dir="ltr">impute.py</code> پابرجا هستند (موارد ۳ و ۴ همچنان به تعویق افتاده‌اند).</p>
 
 <hr>
 
