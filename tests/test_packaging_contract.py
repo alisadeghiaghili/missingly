@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Set, Tuple
 
 import pytest
 
+import missingly
+
 try:  # Python 3.11+
     import tomllib as _toml
 except ModuleNotFoundError:  # pragma: no cover - exercised on Python < 3.11
@@ -124,6 +126,16 @@ def test_dynamic_version_has_a_source() -> None:
     assert "version" in data["project"].get("dynamic", [])
     source = data.get("tool", {}).get("setuptools", {}).get("dynamic", {}).get("version", {})
     assert source.get("attr") == "missingly._version.__version__"
+
+
+def test_sphinx_release_matches_the_package_version() -> None:
+    """docs/source/conf.py must not drift from missingly.__version__."""
+    conf = (
+        Path(__file__).resolve().parents[1] / "docs" / "source" / "conf.py"
+    ).read_text(encoding="utf-8")
+    release = re.search(r"^release\s*=\s*['\"]([^'\"]+)['\"]", conf, re.MULTILINE)
+    assert release is not None, "conf.py release not found"
+    assert release.group(1) == missingly.__version__
 
 
 def test_python_classifiers_match_the_ci_test_matrix() -> None:
