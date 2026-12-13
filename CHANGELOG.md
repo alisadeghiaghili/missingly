@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The CI mypy gate now type-checks the whole package
+  (``mypy missingly --ignore-missing-imports``) instead of only
+  ``missingly/benchmark.py`` with ``--follow-imports=skip``. The refactor-heavy
+  modules (``_dtypes.py`` and the split visualisation families) were previously
+  outside the typed gate; the package is type-clean under this check, so the
+  gate now protects all of it against regressions. Third-party libraries without
+  stubs are still skipped because ``pandas-stubs`` is not a dependency.
+- Completed the visualisation family split: ``vis_miss_fct`` moved from
+  ``summary_plots`` to ``matrix_plots``, next to the ``vis_miss`` it facets, so
+  the plot-family modules no longer import from one another. The public API is
+  unchanged — ``static.py``, ``visualisation/__init__.py`` and ``visualise``
+  re-export the same 23 names — and the moved function no longer binds an
+  unused ``fig`` variable. Lint debt went down (ruff ratchet reports improvements
+  in ``RUF002``/``RUF003``/``RUF059``).
+- Refreshed the ``visualisation/__init__.py`` and ``visualise`` module docstrings,
+  which still described the pre-split layout (a single large ``static`` module).
+- Refactored the ``_canonical_json`` if/elif chain in ``provenance.py`` into an
+  ordered ``(predicate, encoder)`` dispatch table that reuses the
+  ``_dtypes.classify_column`` idiom, resolving the cyclomatic-complexity warning
+  (ruff ``C901``/``PLR0911``/``PLR0912`` now report zero for the module). The
+  ``pd.NA``/``pd.NaT`` identity check and the trailing ``pd.isna`` catch-all are
+  preserved, and the encoder order keeps the subclass hierarchy. The change is
+  behaviour-preserving: ``dataframe_fingerprint`` and ``analysis_sha256`` digests
+  are byte-identical. The provenance tests were extended to cover ``pd.NaT``,
+  numpy integer/bool scalars, and subclasses of supported types.
+- Extracted the MICE engine from ``impute.py`` into a new ``missingly/mice.py``
+  module (``impute_mice`` and its private helpers), with the shared categorical
+  encoding pair (``_split_encode``/``_decode``) and execution guards
+  (``_resolve_strict_mode``/``_warn_if_large``) moved to a new
+  ``missingly/_impute_helpers.py`` so both modules can use them without an import
+  cycle. ``impute.py`` re-exports ``impute_mice``, so the public import path is
+  unchanged. The refactor is behaviour-preserving — the full suite is green
+  (3863 tests, including the MICE golden fixtures) — and ``impute.py`` shrank
+  from 3432 to 2364 lines.
+
 ## [2.0.1] - 2026-12-12
 
 ### Security
