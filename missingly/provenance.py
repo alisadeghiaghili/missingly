@@ -9,7 +9,7 @@ same.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
 import hashlib
@@ -26,65 +26,137 @@ __all__ = ["analysis_provenance", "dataframe_fingerprint"]
 _SCHEMA_VERSION = 1
 
 
+def _encode_numpy_scalar(value: Any) -> Any:
+    """Normalise a numpy scalar to its Python form, then canonicalise it."""
+    return _canonical_json(value.item())
+
+
+def _encode_passthrough(value: Any) -> Any:
+    """Return None, bool, int, or str values unchanged."""
+    return value
+
+
+def _encode_float(value: Any) -> Any:
+    """Canonicalise floats, giving nan and the infinities stable markers."""
+    if np.isnan(value):
+        return {"__float__": "nan"}
+    if np.isposinf(value):
+        return {"__float__": "+inf"}
+    if np.isneginf(value):
+        return {"__float__": "-inf"}
+    return value
+
+
+def _encode_decimal(value: Any) -> Any:
+    """Keep Decimal precision by hashing its exact string form."""
+    return {"__decimal__": str(value)}
+
+
+def _encode_timestamp(value: Any) -> Any:
+    """Canonicalise a pandas Timestamp via its ISO-8601 form."""
+    return {"__timestamp__": value.isoformat()}
+
+
+def _encode_timedelta(value: Any) -> Any:
+    """Canonicalise a pandas Timedelta via its ISO-8601 form."""
+    return {"__timedelta__": value.isoformat()}
+
+
+def _encode_datetime(value: Any) -> Any:
+    """Canonicalise a datetime via its ISO-8601 form."""
+    return {"__datetime__": value.isoformat()}
+
+
+def _encode_date(value: Any) -> Any:
+    """Canonicalise a date via its ISO-8601 form."""
+    return {"__date__": value.isoformat()}
+
+
+def _encode_time(value: Any) -> Any:
+    """Canonicalise a time via its ISO-8601 form."""
+    return {"__time__": value.isoformat()}
+
+
+def _encode_bytes(value: Any) -> Any:
+    """Canonicalise bytes via their hex form."""
+    return {"__bytes_hex__": value.hex()}
+
+
+def _encode_interval(value: Any) -> Any:
+    """Canonicalise a pandas Interval, recursing into its bounds."""
+    return {
+        "__interval__": {
+            "left": _canonical_json(value.left),
+            "right": _canonical_json(value.right),
+            "closed": value.closed,
+        }
+    }
+
+
+def _encode_mapping(value: Any) -> Any:
+    """Canonicalise a mapping; string keys sort into a plain dict."""
+    if all(isinstance(key, str) for key in value):
+        return {key: _canonical_json(value[key]) for key in sorted(value)}
+    pairs = [
+        [_canonical_json(key), _canonical_json(item)]
+        for key, item in value.items()
+    ]
+    pairs.sort(key=_stable_json)
+    return {"__mapping__": pairs}
+
+
+def _encode_tuple(value: Any) -> Any:
+    """Canonicalise a tuple, including subclasses such as namedtuples."""
+    return {"__tuple__": [_canonical_json(item) for item in value]}
+
+
+def _encode_list(value: Any) -> Any:
+    """Canonicalise a list element by element."""
+    return [_canonical_json(item) for item in value]
+
+
+def _encode_set(value: Any) -> Any:
+    """Canonicalise a set or frozenset order-independently."""
+    items = [_canonical_json(item) for item in value]
+    items.sort(key=_stable_json)
+    return {"__set__": items}
+
+
+# Ordered (predicate, encoder) pairs tried in priority order by
+# _canonical_json. The order encodes the subclass hierarchy: numpy scalars
+# first, then pd.Timestamp before datetime and datetime before date. Values
+# that match no predicate fall through to the pd.isna catch-all below.
+_CANONICAL_ENCODERS: tuple[
+    tuple[Callable[[Any], bool], Callable[[Any], Any]], ...
+] = (
+    (lambda v: isinstance(v, np.generic), _encode_numpy_scalar),
+    (lambda v: v is None or isinstance(v, (bool, int, str)), _encode_passthrough),
+    (lambda v: isinstance(v, float), _encode_float),
+    (lambda v: isinstance(v, Decimal), _encode_decimal),
+    (lambda v: isinstance(v, pd.Timestamp), _encode_timestamp),
+    (lambda v: isinstance(v, pd.Timedelta), _encode_timedelta),
+    (lambda v: isinstance(v, datetime), _encode_datetime),
+    (lambda v: isinstance(v, date), _encode_date),
+    (lambda v: isinstance(v, time), _encode_time),
+    (lambda v: isinstance(v, bytes), _encode_bytes),
+    (lambda v: isinstance(v, pd.Interval), _encode_interval),
+    (lambda v: isinstance(v, Mapping), _encode_mapping),
+    (lambda v: isinstance(v, tuple), _encode_tuple),
+    (lambda v: isinstance(v, list), _encode_list),
+    (lambda v: isinstance(v, (set, frozenset)), _encode_set),
+)
+
+
 def _canonical_json(value: Any) -> Any:
     """Convert a supported value to an unambiguous JSON-compatible form."""
     if value is pd.NA or value is pd.NaT:
         return {"__missing__": True}
-    if isinstance(value, np.generic):
-        return _canonical_json(value.item())
-    if value is None or isinstance(value, (bool, int, str)):
-        return value
-    if isinstance(value, float):
-        if np.isnan(value):
-            return {"__float__": "nan"}
-        if np.isposinf(value):
-            return {"__float__": "+inf"}
-        if np.isneginf(value):
-            return {"__float__": "-inf"}
-        return value
-    if isinstance(value, Decimal):
-        return {"__decimal__": str(value)}
-    if isinstance(value, pd.Timestamp):
-        return {"__timestamp__": value.isoformat()}
-    if isinstance(value, pd.Timedelta):
-        return {"__timedelta__": value.isoformat()}
-    if isinstance(value, datetime):
-        return {"__datetime__": value.isoformat()}
-    if isinstance(value, date):
-        return {"__date__": value.isoformat()}
-    if isinstance(value, time):
-        return {"__time__": value.isoformat()}
-    if isinstance(value, bytes):
-        return {"__bytes_hex__": value.hex()}
-    if isinstance(value, pd.Interval):
-        return {
-            "__interval__": {
-                "left": _canonical_json(value.left),
-                "right": _canonical_json(value.right),
-                "closed": value.closed,
-            }
-        }
-    if isinstance(value, Mapping):
-        if all(isinstance(key, str) for key in value):
-            return {
-                key: _canonical_json(value[key])
-                for key in sorted(value)
-            }
-        pairs = [
-            [_canonical_json(key), _canonical_json(item)]
-            for key, item in value.items()
-        ]
-        pairs.sort(key=_stable_json)
-        return {"__mapping__": pairs}
-    if isinstance(value, tuple):
-        return {"__tuple__": [_canonical_json(item) for item in value]}
-    if isinstance(value, list):
-        return [_canonical_json(item) for item in value]
-    if isinstance(value, (set, frozenset)):
-        items = [_canonical_json(item) for item in value]
-        items.sort(key=_stable_json)
-        return {"__set__": items}
+    for matches, encode in _CANONICAL_ENCODERS:
+        if matches(value):
+            return encode(value)
 
+    # Catch-all for NA-ish values (e.g. 0-d object arrays) that matched no
+    # encoder above: pd.isna collapses them to the missing marker.
     try:
         is_missing = pd.isna(value)
     except (TypeError, ValueError):

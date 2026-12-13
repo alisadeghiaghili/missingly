@@ -1,8 +1,11 @@
 """Public re-exports for the visualisation sub-package.
 
-All public plot functions are defined in:
-  * :mod:`missingly.visualisation.static`   – matplotlib-based
-  * :mod:`missingly.visualisation.interactive` – Plotly wrappers
+The matplotlib plot functions are defined in the plot-family modules
+:mod:`missingly.visualisation.matrix_plots`,
+:mod:`missingly.visualisation.summary_plots` and
+:mod:`missingly.visualisation.special_plots`, and re-exported unchanged by
+:mod:`missingly.visualisation.static`; the Plotly wrappers live in
+:mod:`missingly.visualisation.interactive`.
 
 This ``__init__`` re-exports every public name so callers may write either::
 
@@ -35,6 +38,11 @@ from missingly.visualisation.static import (
     vis_miss_span,
     vis_parallel_coords,
 )
+
+# Internal guard/plumbing helpers, re-exported here so sibling modules such as
+# missingly.visualise import them from the package entry point instead of
+# reaching into missingly.visualisation._base directly.
+from missingly.visualisation._base import _rtl_safe, _safe_labels  # noqa: F401
 
 __all__ = [
     "matrix",

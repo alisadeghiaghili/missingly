@@ -51,8 +51,8 @@ jobs:
       - name: Enforce the ruff lint and format ratchet
         run: python tools/ruff_ratchet.py
 
-      - name: Check the public benchmark contract types
-        run: mypy missingly/benchmark.py --follow-imports=skip --ignore-missing-imports
+      - name: Type-check the package with mypy
+        run: mypy missingly --ignore-missing-imports
 
       - name: Execute benchmark contract docstring examples
         run: python -m doctest missingly/benchmark.py

@@ -13,6 +13,7 @@
     "missingly/mi.py",
     "missingly/mi_contracts.py",
     "missingly/mi_workflow.py",
+    "missingly/mice.py",
     "missingly/naniar.py",
     "missingly/performance.py",
     "missingly/provenance.py",
@@ -95,6 +96,10 @@
       "UP035": 4,
       "UP045": 6
     },
+    "missingly/_impute_helpers.py": {
+      "PD011": 1,
+      "UP045": 1
+    },
     "missingly/_validation.py": {
       "ARG001": 1,
       "E501": 3,
@@ -170,22 +175,20 @@
     },
     "missingly/impute.py": {
       "ARG001": 1,
-      "C901": 1,
-      "E501": 31,
-      "ISC004": 3,
+      "E501": 20,
+      "F401": 12,
       "N803": 5,
-      "N806": 35,
-      "PD011": 16,
+      "N806": 32,
+      "PD011": 13,
       "PLC0415": 2,
-      "PLR0912": 2,
-      "PLR0915": 2,
-      "PLR2004": 6,
-      "TRY003": 25,
-      "UP006": 50,
-      "UP007": 2,
+      "PLR0912": 1,
+      "PLR0915": 1,
+      "PLR2004": 5,
+      "TRY003": 6,
+      "UP006": 11,
       "UP035": 3,
       "UP037": 1,
-      "UP045": 21
+      "UP045": 9
     },
     "missingly/manipulation.py": {
       "E501": 1,
@@ -221,6 +224,19 @@
       "UP035": 4,
       "UP045": 1
     },
+    "missingly/mice.py": {
+      "C901": 1,
+      "E501": 11,
+      "ISC004": 3,
+      "N806": 3,
+      "PD011": 2,
+      "PLR0912": 1,
+      "PLR0915": 1,
+      "PLR2004": 1,
+      "TRY003": 19,
+      "UP007": 2,
+      "UP045": 11
+    },
     "missingly/naniar.py": {
       "PD010": 1,
       "PLC0415": 4,
@@ -240,9 +256,6 @@
       "TRY003": 2
     },
     "missingly/provenance.py": {
-      "C901": 1,
-      "PLR0911": 1,
-      "PLR0912": 1,
       "TRY003": 5,
       "UP006": 3,
       "UP035": 1,
@@ -307,7 +320,6 @@
       "UP045": 5
     },
     "missingly/visualisation/__init__.py": {
-      "RUF002": 2,
       "RUF022": 1
     },
     "missingly/visualisation/_base.py": {
@@ -374,12 +386,12 @@
       "PD003": 7,
       "PLC0415": 3,
       "PLR2004": 1,
-      "RUF003": 8,
-      "RUF059": 9,
+      "RUF003": 7,
+      "RUF059": 8,
       "UP045": 1
     },
     "missingly/visualise.py": {
-      "RUF002": 3,
+      "RUF002": 1,
       "RUF022": 1
     },
     "tests/fixtures/little_mcar/validate_naniar_reference.py": {

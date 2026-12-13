@@ -3,9 +3,11 @@
 Implementation has been moved to the :mod:`missingly.visualisation`
 sub-package:
 
-* :mod:`missingly.visualisation._base`       – shared helpers
-  (``_rtl_safe``, ``_safe_labels``, ``_nullity``, ``_pct_labels``)
-* :mod:`missingly.visualisation.static`      – all matplotlib-based functions
+* :mod:`missingly.visualisation._base` and
+  :mod:`missingly.visualisation._static_common` hold the shared helpers and
+  guard/plumbing (``_rtl_safe``, ``_safe_labels``, ``_nullity``, ``_pct_labels``)
+* the plot-family modules ``matrix_plots``, ``summary_plots`` and
+  ``special_plots`` hold the matplotlib plots, re-exported by ``static``
 * :mod:`missingly.visualisation.interactive` – all Plotly backends and public
   wrappers (called when ``interactive=True``)
 
@@ -74,8 +76,9 @@ from missingly.visualisation import (
     vis_miss_cumsum_case,
     vis_miss_span,
     vis_parallel_coords,
+    _rtl_safe,
+    _safe_labels,
 )
-from missingly.visualisation._base import _rtl_safe, _safe_labels
 
 __all__ = [
     "matrix",

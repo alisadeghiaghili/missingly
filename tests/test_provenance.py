@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import re
+from collections import namedtuple
 from datetime import date, datetime, time
 from decimal import Decimal
+import re
 
 import numpy as np
 import pandas as pd
@@ -122,6 +123,9 @@ def test_provenance_rejects_ambiguous_inputs(mixed_frame):
     ("value", "expected"),
     [
         (pd.NA, {"__missing__": True}),
+        (pd.NaT, {"__missing__": True}),
+        (np.int64(5), 5),
+        (np.bool_(True), True),
         (np.float64("nan"), {"__float__": "nan"}),
         (float("inf"), {"__float__": "+inf"}),
         (float("-inf"), {"__float__": "-inf"}),
@@ -153,6 +157,24 @@ def test_canonical_json_rejects_unstable_custom_values():
     """Opaque custom objects cannot accidentally enter a provenance digest."""
     with pytest.raises(TypeError, match="Unsupported provenance value"):
         _canonical_json(object())
+
+
+def test_canonical_json_handles_subclasses_of_supported_types():
+    """Subclasses follow their base type's form and are never rejected.
+
+    A ``datetime`` subclass must hit the datetime branch (not the date one),
+    and a tuple subclass such as a namedtuple must canonicalise as a tuple.
+    """
+
+    class MyDateTime(datetime):
+        pass
+
+    Point = namedtuple("Point", "x y")
+
+    assert _canonical_json(MyDateTime(2026, 1, 1, 12, 0)) == {
+        "__datetime__": "2026-01-01T12:00:00"
+    }
+    assert _canonical_json(Point(1, 2)) == {"__tuple__": [1, 2]}
 
 
 def test_canonical_json_encodes_list_nonstring_mapping_and_missing_array():

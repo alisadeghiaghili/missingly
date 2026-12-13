@@ -28,13 +28,11 @@ from missingly.visualisation._static_common import (
     _MISS_CASE_SORTED_LABEL,
     _null_matrix,
     _RAISE_NO_COLS,
-    _RAISE_NO_ROWS_OR_COLS,
     _use_plotly,
     _warn_ignored_on_plotly,
     _warn_unsupported_kwargs,
     _apply_sentinels,
 )
-from missingly.visualisation.matrix_plots import vis_miss
 
 
 # ===========================================================================
@@ -490,90 +488,6 @@ def miss_which(
     ax_.set_yticklabels([str(i) for i in sub.index], fontsize=fontsize - 1)
     ax_.set_title("Which values are missing?")
     return ax_
-
-
-# ===========================================================================
-# vis_miss_fct  – vis_miss faceted by a grouping variable
-# ===========================================================================
-
-
-@_guarded(raises=_RAISE_NO_ROWS_OR_COLS)
-def vis_miss_fct(
-    df: pd.DataFrame,
-    fct: str,
-    *,
-    figsize: tuple[float, float] | None = None,
-    fontsize: int = 10,
-    missing_values=None,
-    **kwargs: Any,
-) -> Any:
-    """Faceted vis_miss split by a categorical column.
-
-    Parameters
-    ----------
-    df : pandas.DataFrame
-        Input data.
-    fct : str
-        Column whose distinct values define the facets.
-    figsize : tuple of float, optional
-        Figure size; a size proportional to the facet count is used if omitted.
-    fontsize : int, default 10
-        Font size for labels and facet titles.
-    missing_values : optional
-        Additional sentinel value or values treated as missing.
-    **kwargs : Any
-        Forwarded to :func:`vis_miss` for every facet.
-
-    Returns
-    -------
-    matplotlib.axes.Axes
-        The last facet's axes; the others are reachable through
-        ``ax.figure.axes``.  This function has no *ax* keyword.
-
-    Warns
-    -----
-    FutureWarning
-        If :func:`vis_miss` does not support a keyword argument; it is ignored
-        and a future release will raise ``TypeError``.
-
-    Raises
-    ------
-    ValueError
-        If the frame has no rows or no columns.
-
-    Examples
-    --------
-    >>> import pandas as pd
-    >>> frame = pd.DataFrame({"g": ["a", "b"], "x": [1.0, None]})
-    >>> ax = vis_miss_fct(frame, "g")
-    """
-    df = _apply_sentinels(df, missing_values)
-    n_nan_fct = int(df[fct].isna().sum())
-    if n_nan_fct:
-        warnings.warn(
-            f"vis_miss_fct: {n_nan_fct} row(s) have a missing '{fct}' value "
-            "and are not shown in any facet (a missing group label matches "
-            "no group).",
-            UserWarning,
-            stacklevel=2,
-        )
-    groups = df[fct].unique()
-    n_groups = len(groups)
-    data_cols = [c for c in df.columns if c != fct]
-
-    if figsize is None:
-        figsize = (max(6, len(data_cols) * 0.7), 3 * n_groups)
-
-    fig, axes = plt.subplots(n_groups, 1, figsize=figsize, constrained_layout=True)
-    if n_groups == 1:
-        axes = [axes]
-
-    for ax_, grp in zip(axes, groups):
-        sub = df.loc[df[fct] == grp, data_cols]
-        vis_miss(sub, ax=ax_, fontsize=fontsize, **kwargs)
-        ax_.set_title(f"{fct} = {grp}", fontsize=fontsize)
-
-    return axes[-1]
 
 
 # ===========================================================================

@@ -52,6 +52,7 @@ from missingly.visualisation.matrix_plots import (
     miss_patterns,
     miss_row_profile,
     vis_miss,
+    vis_miss_fct,
 )
 from missingly.visualisation.summary_plots import (
     bar,
@@ -61,7 +62,6 @@ from missingly.visualisation.summary_plots import (
     vis_miss_by_group,
     vis_miss_cumsum_case,
     vis_miss_cumsum_var,
-    vis_miss_fct,
     vis_miss_span,
 )
 from missingly.visualisation.special_plots import (
