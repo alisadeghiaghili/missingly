@@ -10,16 +10,13 @@
     "missingly/diagnostics.py",
     "missingly/exceptions.py",
     "missingly/hotdeck.py",
-    "missingly/impute.py",
     "missingly/mi.py",
     "missingly/mi_contracts.py",
     "missingly/mi_workflow.py",
     "missingly/mice.py",
     "missingly/naniar.py",
-    "missingly/performance.py",
     "missingly/provenance.py",
     "missingly/report.py",
-    "missingly/stats_extra.py",
     "missingly/timeseries.py",
     "missingly/transformer.py",
     "missingly/visualisation/__init__.py",
@@ -35,7 +32,6 @@
     "tests/test_cv_compare.py",
     "tests/test_diagnostic_association_contracts.py",
     "tests/test_fitted_imputer.py",
-    "tests/test_hotdeck.py",
     "tests/test_impute.py",
     "tests/test_impute_knn.py",
     "tests/test_impute_knn_mixed.py",
@@ -127,10 +123,10 @@
       "E501": 6,
       "PLR2004": 1,
       "TRY003": 1,
-      "UP006": 33,
-      "UP007": 2,
+      "UP006": 32,
+      "UP007": 1,
       "UP035": 3,
-      "UP045": 19
+      "UP045": 16
     },
     "missingly/benchmark.py": {
       "E501": 2,
@@ -184,7 +180,7 @@
       "TRY003": 3
     },
     "missingly/impute.py": {
-      "E501": 10,
+      "E501": 6,
       "F401": 11,
       "N806": 4,
       "PLC0415": 1,
@@ -197,8 +193,7 @@
     "missingly/manipulation.py": {
       "E501": 1,
       "PD003": 4,
-      "PLC0415": 3,
-      "TRY003": 5,
+      "TRY003": 2,
       "UP006": 7,
       "UP007": 1,
       "UP035": 2,
@@ -248,9 +243,6 @@
       "UP035": 2,
       "UP045": 14
     },
-    "missingly/performance.py": {
-      "PLC0415": 3
-    },
     "missingly/polars_adapter.py": {
       "E501": 1,
       "PLC0415": 1,
@@ -263,13 +255,10 @@
       "UP045": 5
     },
     "missingly/report.py": {
-      "E501": 48,
       "PD003": 6,
-      "PLC0415": 3,
-      "PLR0912": 1,
+      "PLC0415": 1,
       "PLR0915": 1,
       "PLR2004": 5,
-      "RUF001": 15,
       "TRY003": 1,
       "TRY300": 1,
       "UP045": 2
@@ -287,12 +276,11 @@
     },
     "missingly/stats_extra.py": {
       "PD003": 3,
-      "PLC0415": 2,
       "RET504": 1,
       "TRY003": 1,
-      "UP006": 2,
+      "UP006": 1,
       "UP035": 1,
-      "UP045": 3
+      "UP045": 2
     },
     "missingly/timeseries.py": {
       "E501": 6,
@@ -305,14 +293,14 @@
     "missingly/transformer.py": {
       "ARG002": 2,
       "B007": 1,
-      "E501": 5,
+      "E501": 4,
       "N803": 20,
       "N806": 16,
       "PD003": 1,
       "PD011": 5,
       "PLC0415": 2,
       "PLR2004": 1,
-      "TRY003": 12,
+      "TRY003": 11,
       "UP006": 12,
       "UP035": 4,
       "UP037": 2,
@@ -326,8 +314,7 @@
       "PD003": 1,
       "PGH003": 2,
       "PLC0415": 1,
-      "PLR0912": 1,
-      "PLW0603": 6,
+      "PLW0603": 5,
       "RUF002": 2,
       "RUF003": 2,
       "RUF005": 1,
@@ -590,7 +577,7 @@
       "PT001": 1
     },
     "tests/test_public_api.py": {
-      "PLC0415": 4
+      "PLC0415": 3
     },
     "tests/test_r_mice_cross_tool_validator.py": {
       "PT018": 1

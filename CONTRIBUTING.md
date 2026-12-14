@@ -167,7 +167,7 @@ Rules:
 ### Quality gate
 
 - CI fails below the `fail_under` value in `pyproject.toml`,
-  currently 90% line and branch coverage. That file is the single source of
+  currently 98% line and branch coverage. That file is the single source of
   the threshold; documents state the gate and do not copy a measured figure.
 - Do not mask uncovered code with exclusions.
 - Every defect starts with a failing regression test, committed before the fix.

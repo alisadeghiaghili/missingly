@@ -33,9 +33,9 @@ they are treated as current defects.
 - Mixed-metric (`metric="mixed"`) KNN is a standalone transductive operation.
   `MissinglyImputer` rejects it until a train-only Gower donor contract exists.
 - CI fails below the `fail_under` value in `pyproject.toml`,
-  currently 90% line and branch coverage. That value is the single source of the
-  enforced gate; the active 98% target (#69) is raised there only once real
-  coverage reaches it.
+  currently 98% line and branch coverage — raised from 90% by issue #69 once
+  real measured coverage reached it, without exclusions that hide public
+  paths. That value is the single source of the enforced gate.
   On top of that floor, `tools/coverage_ratchet.py` enforces a non-decreasing
   coverage ratchet against the committed `tools/coverage_baseline.json` (#60).
 - Core/static plotting is offline-only: it makes no network requests, never
@@ -741,8 +741,9 @@ currently resolves to the module rather than the documented singleton, and
 - Required fixtures: `df_no_missing`, `df_all_missing_col`, `df_single_row`,
   `df_mixed_dtypes`, `df_large`, `df_high_cardinality_cat`.
 - The 81% measurement is historical evidence. The enforced gate is the `fail_under`
-  value in `pyproject.toml`, currently 90% line and branch coverage. Issue #69 tracks
-  reaching 98% without exclusions that hide public paths.
+  value in `pyproject.toml`, currently 98% line and branch coverage — raised by
+  issue #69 after measured coverage reached 99.97% lines / 99.74% branches
+  without exclusions that hide public paths.
 - **Prerequisite: A1 done ✓. `manual_tests/` must also be deleted here.**
 - **Acceptance:** `pytest tests/` runs cleanly. Coverage ≥ 85%. `manual_tests/` does not exist.
 
@@ -769,8 +770,8 @@ currently resolves to the module rather than the documented singleton, and
   Windows/macOS matrix legs, the dependency audit, and doctest collection from
   the installed package remain planned.
 - Coverage gate: `fail_under` in `pyproject.toml` (currently
-  90% line and branch coverage) is the enforced floor; issue #69 raises it to 98% only after real
-  coverage is measured at that level. The non-decreasing coverage ratchet
+  98% line and branch coverage) is the enforced floor; issue #69 raised it after
+  real coverage was measured at that level. The non-decreasing coverage ratchet
   (`tools/coverage_baseline.json`, recorded by the release owner on a settled
   tree) prevents measured coverage from dropping between pull requests.
 - No unexplained warning, skip, xfail, or optional dependency degradation can produce a

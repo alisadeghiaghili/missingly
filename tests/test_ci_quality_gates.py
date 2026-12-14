@@ -47,7 +47,7 @@ ORACLE_FIXTURE_PATHS = (
     "tests/fixtures/little_mcar/**",
     "tests/fixtures/mice_numeric_fcs/**",
 )
-MINIMUM_COVERAGE = 90
+MINIMUM_COVERAGE = 98
 COVERAGE_FLAG = "--cov-fail-under"
 COVERAGE_RATCHET_TOOL = "tools/coverage_ratchet.py"
 DOCSTRING_GATE_TEST = "tests/test_docstring_gates.py"
