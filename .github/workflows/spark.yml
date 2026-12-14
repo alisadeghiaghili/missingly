@@ -1,0 +1,66 @@
+name: Spark
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "missingly/pyspark_adapter.py"
+      - "tests/test_pyspark.py"
+      - "tools/bench_pyspark_*.py"
+      - "pyproject.toml"
+      - ".github/workflows/spark.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "missingly/pyspark_adapter.py"
+      - "tests/test_pyspark.py"
+      - "tools/bench_pyspark_*.py"
+      - "pyproject.toml"
+      - ".github/workflows/spark.yml"
+  workflow_dispatch:
+
+jobs:
+  spark-adapter:
+    name: PySpark summary adapters
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The `pyspark>=3.5,<4` extra supports Java 8/11/17. Do not rely on a
+      # preinstalled toolchain: install a pinned headless JRE so the job is
+      # deterministic regardless of the runner image's default Java.
+      - name: Install Java 17 JRE (pyspark 3.5 supports Java 8/11/17)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jre-headless
+          java -version
+
+      - name: Install package and PySpark adapter dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[test,pyspark]'
+
+      - name: Test PySpark summary adapters
+        run: pytest tests/test_pyspark.py -v
+
+      - name: Execute PySpark adapter docstring examples
+        run: python -m doctest missingly/pyspark_adapter.py
+
+      - name: Local-mode smoke benchmark (100k rows)
+        run: |
+          python tools/bench_pyspark_1m.py --rows 100000 \
+            --json-out bench-pyspark-100k.json
+
+      - name: Retain smoke benchmark evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
+        with:
+          name: pyspark-smoke-benchmark
+          path: bench-pyspark-100k.json
+          if-no-files-found: error
+          retention-days: 14

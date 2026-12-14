@@ -71,6 +71,12 @@ interactive = [
 polars = [
     "polars>=1.0.0",
 ]
+pyspark = [
+    "pyspark>=3.5,<4",
+]
+pyarrow = [
+    "pyarrow>=14.0.0",
+]
 rtl = [
     "arabic-reshaper>=3.0.0",
     "python-bidi>=0.4.2",
@@ -93,7 +99,7 @@ include-package-data = false
 version = {attr = "missingly._version.__version__"}
 
 [tool.setuptools.package-data]
-missingly = ["templates/*.html"]
+missingly = ["templates/*.html", "fonts/*", "locales/*.json"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["docs/build/*"]
