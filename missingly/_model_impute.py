@@ -699,6 +699,21 @@ def impute_logreg(
     return result
 
 
+def _nominal_target_columns(df_norm: pd.DataFrame) -> list:
+    """Columns with at least three observed values that are not numeric.
+
+    These are the nominal-category targets modelled by the conditional
+    categorical imputers (``polyreg`` / ``polr``).
+    """
+    return [
+        col for col in df_norm.columns
+        if (
+            len(df_norm[col].dropna().unique()) >= 3
+            and not pd.api.types.is_numeric_dtype(df_norm[col])
+        )
+    ]
+
+
 def impute_polyreg(
     df: pd.DataFrame,
     max_iter: int = 10,
@@ -790,13 +805,7 @@ def impute_polyreg(
 
     result = df_norm.copy()
 
-    cat_cols = [
-        col for col in df_norm.columns
-        if (
-            len(df_norm[col].dropna().unique()) >= 3
-            and not pd.api.types.is_numeric_dtype(df_norm[col])
-        )
-    ]
+    cat_cols = _nominal_target_columns(df_norm)
     _warn_unsupported_incomplete(df_norm, cat_cols, "polyreg")
     ensure_supported(
         df_norm, "polyreg", cat_cols, deprecated=_LEGACY_CONDITIONAL, deprecated_tz=False
@@ -1062,13 +1071,7 @@ def impute_polr(
 
     result = df_norm.copy()
 
-    cat_cols = [
-        col for col in df_norm.columns
-        if (
-            len(df_norm[col].dropna().unique()) >= 3
-            and not pd.api.types.is_numeric_dtype(df_norm[col])
-        )
-    ]
+    cat_cols = _nominal_target_columns(df_norm)
     _warn_unsupported_incomplete(df_norm, cat_cols, "polr")
     ensure_supported(
         df_norm, "polr", cat_cols, deprecated=_LEGACY_CONDITIONAL, deprecated_tz=False
