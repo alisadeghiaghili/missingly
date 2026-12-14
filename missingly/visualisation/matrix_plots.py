@@ -453,6 +453,35 @@ def miss_cooccurrence(
 # ===========================================================================
 
 
+def _insignificant_pair_mask(
+    sub: pd.DataFrame,
+    cols_with_missing: list,
+    significance: float,
+) -> NDArray[np.bool_]:
+    """Boolean mask of off-diagonal pairs not significant at *significance*.
+
+    Pairs whose indicators are constant, or whose two-sided Pearson
+    ``pearsonr`` p-value is not finite, stay masked (p-value 1).
+    """
+    from scipy.stats import pearsonr
+
+    p_values: NDArray[np.float64] = np.ones(
+        (len(cols_with_missing), len(cols_with_missing)), dtype=float
+    )
+    for left_idx, left_col in enumerate(cols_with_missing):
+        for right_idx in range(left_idx):
+            right_col = cols_with_missing[right_idx]
+            left = sub[left_col]
+            right = sub[right_col]
+            if left.nunique() < 2 or right.nunique() < 2:
+                continue
+            _, p_value = pearsonr(left, right)
+            if np.isfinite(p_value):
+                p_values[left_idx, right_idx] = p_value
+                p_values[right_idx, left_idx] = p_value
+    return p_values >= significance
+
+
 @_guarded(keeps=_KEEP_NO_ROWS_COLS_OR_MISSING)
 def heatmap(
     df: pd.DataFrame,
@@ -601,21 +630,7 @@ def heatmap(
     diag_mask: NDArray[np.bool_] = np.eye(len(cols_with_missing), dtype=bool)
     final_mask = diag_mask | corr.isna().to_numpy()
     if mask_insignificant:
-        from scipy.stats import pearsonr
-
-        p_values: NDArray[np.float64] = np.ones(corr.shape, dtype=float)
-        for left_idx, left_col in enumerate(cols_with_missing):
-            for right_idx in range(left_idx):
-                right_col = cols_with_missing[right_idx]
-                left = sub[left_col]
-                right = sub[right_col]
-                if left.nunique() < 2 or right.nunique() < 2:
-                    continue
-                _, p_value = pearsonr(left, right)
-                if np.isfinite(p_value):
-                    p_values[left_idx, right_idx] = p_value
-                    p_values[right_idx, left_idx] = p_value
-        final_mask |= p_values >= significance
+        final_mask |= _insignificant_pair_mask(sub, cols_with_missing, significance)
 
     if figsize is None:
         n = len(cols_with_missing)

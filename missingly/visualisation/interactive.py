@@ -15,7 +15,7 @@ All functions return a :class:`plotly.graph_objects.Figure`.
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -93,6 +93,28 @@ def _vis_miss_plotly(
     return fig
 
 
+def _insignificant_correlation_mask(
+    corr: pd.DataFrame,
+    nan_mask: np.ndarray,
+    significance: float,
+) -> np.ndarray:
+    """Boolean mask of off-diagonal correlations not significant at *significance*.
+
+    Diagonal, NaN and perfect (``|r| = 1``) cells are never masked.  The
+    p-value is the two-sided t-test of the Pearson correlation, computed
+    over the number of rows of the correlation input.
+    """
+    from scipy import stats
+
+    values = corr.values
+    n_obs = len(corr)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t_stat = values * np.sqrt(n_obs - 2) / np.sqrt(1 - values ** 2)
+        p_value = 2 * stats.t.sf(np.abs(t_stat), df=n_obs - 2)
+    off_diagonal = ~np.eye(values.shape[0], dtype=bool)
+    return off_diagonal & ~nan_mask & (p_value > significance)
+
+
 def _heatmap_plotly(
     df: pd.DataFrame,
     missing_values: Optional[List] = None,
@@ -108,18 +130,7 @@ def _heatmap_plotly(
     sig_mask = np.zeros_like(nan_mask)
 
     if mask_insignificant:
-        from scipy import stats
-        n_obs = len(null_mat)
-        for i in range(corr.shape[0]):
-            for j in range(corr.shape[1]):
-                if i == j or nan_mask[i, j]:
-                    continue
-                r = corr.values[i, j]
-                if abs(r) < 1.0:
-                    t_stat = r * np.sqrt(n_obs - 2) / np.sqrt(1 - r ** 2)
-                    p = 2 * stats.t.sf(abs(t_stat), df=n_obs - 2)
-                    if p > significance:
-                        sig_mask[i, j] = True
+        sig_mask = _insignificant_correlation_mask(corr, nan_mask, significance)
 
     z = corr.values.copy()
     z[nan_mask | sig_mask] = None
@@ -319,81 +330,42 @@ def _miss_case_plotly(
     return fig
 
 
-def _upset_plotly(
-    df: pd.DataFrame,
-    missing_values: Optional[List] = None,
-    min_subset_size: int = 1,
-    max_patterns: int = 20,
-    show_pct: bool = True,
-    color: str = "steelblue",
-) -> "go.Figure":
-    """Plotly backend for :func:`~missingly.visualisation.static.upset`."""
-    go = _require_plotly()
-    from plotly.subplots import make_subplots
+def _empty_upset_figure(go, text: str):
+    """Build the centred-annotation figure shown when there is nothing to plot."""
+    fig = go.Figure()
+    fig.add_annotation(
+        text=text,
+        xref="paper", yref="paper",
+        x=0.5, y=0.5, showarrow=False,
+        font=dict(size=16),
+    )
+    fig.update_layout(template="plotly_white")
+    return fig
 
-    null_mat = _nullity(df, missing_values)
-    missing_cols = list(null_mat.columns[null_mat.any()])
-    if not missing_cols:
-        fig = go.Figure()
-        fig.add_annotation(
-            text="No missing values to plot.",
-            xref="paper", yref="paper",
-            x=0.5, y=0.5, showarrow=False,
-            font=dict(size=16),
-        )
-        fig.update_layout(template="plotly_white")
-        return fig
 
-    null_mat = null_mat[missing_cols].astype(bool)
-    n_rows_total = len(df)
-    n_cols = len(missing_cols)
-    combos: Dict = {}
+def _count_missing_combinations(
+    null_mat: pd.DataFrame, min_subset_size: int
+) -> dict:
+    """Count rows by missingness pattern.
+
+    Patterns with no missing cell or fewer than *min_subset_size* occurrences
+    are dropped.
+    """
+    combos: dict = {}
     for row in null_mat.itertuples(index=False):
         key = tuple(row)
         combos[key] = combos.get(key, 0) + 1
-    combos = {
+    return {
         key: count
         for key, count in combos.items()
         if any(key) and count >= min_subset_size
     }
-    if not combos:
-        fig = go.Figure()
-        fig.add_annotation(
-            text="No missing combinations to plot.",
-            xref="paper", yref="paper",
-            x=0.5, y=0.5, showarrow=False,
-            font=dict(size=16),
-        )
-        fig.update_layout(template="plotly_white")
-        return fig
 
-    sorted_combos = sorted(combos.items(), key=lambda x: x[1], reverse=True)[:max_patterns]
-    combo_keys = [c[0] for c in sorted_combos]
-    combo_counts = [c[1] for c in sorted_combos]
-    n_combos = len(combo_keys)
-    col_labels = _safe_labels(missing_cols)
 
-    fig = make_subplots(
-        rows=2, cols=1,
-        row_heights=[0.55, 0.45],
-        shared_xaxes=True,
-        vertical_spacing=0.02,
-    )
-    bar_text = (
-        [f"{c/n_rows_total*100:.1f}%" for c in combo_counts]
-        if show_pct else [""] * n_combos
-    )
-    fig.add_trace(
-        go.Bar(
-            x=list(range(n_combos)),
-            y=combo_counts,
-            marker_color=color,
-            text=bar_text,
-            textposition="outside",
-            showlegend=False,
-        ),
-        row=1, col=1,
-    )
+def _add_upset_pattern_traces(
+    go, fig, combo_keys: list, col_labels: list, color: str
+) -> None:
+    """Add the connector lines and status markers of the UpSet intersection panel."""
     for xi, key in enumerate(combo_keys):
         active_rows = [yi for yi, active in enumerate(key) if active]
         if len(active_rows) > 1:
@@ -427,6 +399,60 @@ def _upset_plotly(
                 ),
                 row=2, col=1,
             )
+
+
+def _upset_plotly(
+    df: pd.DataFrame,
+    missing_values: Optional[List] = None,
+    min_subset_size: int = 1,
+    max_patterns: int = 20,
+    show_pct: bool = True,
+    color: str = "steelblue",
+) -> "go.Figure":
+    """Plotly backend for :func:`~missingly.visualisation.static.upset`."""
+    go = _require_plotly()
+    from plotly.subplots import make_subplots
+
+    null_mat = _nullity(df, missing_values)
+    missing_cols = list(null_mat.columns[null_mat.any()])
+    if not missing_cols:
+        return _empty_upset_figure(go, "No missing values to plot.")
+
+    null_mat = null_mat[missing_cols].astype(bool)
+    n_rows_total = len(df)
+    n_cols = len(missing_cols)
+    combos = _count_missing_combinations(null_mat, min_subset_size)
+    if not combos:
+        return _empty_upset_figure(go, "No missing combinations to plot.")
+
+    sorted_combos = sorted(combos.items(), key=lambda x: x[1], reverse=True)[:max_patterns]
+    combo_keys = [c[0] for c in sorted_combos]
+    combo_counts = [c[1] for c in sorted_combos]
+    n_combos = len(combo_keys)
+    col_labels = _safe_labels(missing_cols)
+
+    fig = make_subplots(
+        rows=2, cols=1,
+        row_heights=[0.55, 0.45],
+        shared_xaxes=True,
+        vertical_spacing=0.02,
+    )
+    bar_text = (
+        [f"{c/n_rows_total*100:.1f}%" for c in combo_counts]
+        if show_pct else [""] * n_combos
+    )
+    fig.add_trace(
+        go.Bar(
+            x=list(range(n_combos)),
+            y=combo_counts,
+            marker_color=color,
+            text=bar_text,
+            textposition="outside",
+            showlegend=False,
+        ),
+        row=1, col=1,
+    )
+    _add_upset_pattern_traces(go, fig, combo_keys, col_labels, color)
     fig.update_layout(
         title="UpSet Plot of Missing Value Combinations",
         template="plotly_white",

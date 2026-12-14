@@ -40,6 +40,54 @@ from missingly.visualisation._static_common import (
 # ===========================================================================
 
 
+def _annotate_intersection_percentages(
+    intersections_ax,
+    x_positions,
+    intersection_values,
+    total_rows: float,
+) -> None:
+    """Label each intersection bar with its share of the rows."""
+    for x_pos, value in zip(x_positions, intersection_values):
+        intersections_ax.text(
+            float(x_pos),
+            value,
+            f"{100 * value / total_rows:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+        )
+
+
+def _draw_upset_matrix(
+    matrix_ax, patterns, cols_with_missing: list, x_positions
+) -> None:
+    """Draw the pattern-matrix panel: connector lines and status dots."""
+    pattern_values = [
+        tuple(bool(value) for value in pattern)
+        if isinstance(pattern, tuple)
+        else (bool(pattern),)
+        for pattern in patterns.index.tolist()
+    ]
+    for x_pos, pattern in zip(x_positions, pattern_values):
+        active = [idx for idx, value in enumerate(pattern) if value]
+        if len(active) > 1:
+            matrix_ax.plot([x_pos, x_pos], [min(active), max(active)], color="#333333")
+        for y_pos, value in enumerate(pattern):
+            matrix_ax.scatter(
+                x_pos,
+                y_pos,
+                color="#333333" if value else "#D9D9D9",
+                s=36,
+                zorder=3,
+            )
+    matrix_ax.set_yticks(range(len(cols_with_missing)))
+    matrix_ax.set_yticklabels(_rtl_safe_labels(cols_with_missing, ax=matrix_ax))
+    matrix_ax.set_xticks(x_positions)
+    matrix_ax.set_xticklabels([str(index + 1) for index in x_positions])
+    matrix_ax.set_xlabel("Pattern")
+    matrix_ax.invert_yaxis()
+
+
 @_guarded(keeps=_KEEP_NO_ROWS_COLS_OR_MISSING, result="upset")
 def upset(
     df: pd.DataFrame,
@@ -157,40 +205,11 @@ def upset(
     intersections_ax.set_title("Missingness pattern intersections")
     if show_pct:
         total_rows = float(len(df))
-        for x_pos, value in zip(x_positions, intersection_values):
-            intersections_ax.text(
-                float(x_pos),
-                value,
-                f"{100 * value / total_rows:.1f}%",
-                ha="center",
-                va="bottom",
-                fontsize=8,
-            )
+        _annotate_intersection_percentages(
+            intersections_ax, x_positions, intersection_values, total_rows
+        )
 
-    pattern_values = [
-        tuple(bool(value) for value in pattern)
-        if isinstance(pattern, tuple)
-        else (bool(pattern),)
-        for pattern in patterns.index.tolist()
-    ]
-    for x_pos, pattern in zip(x_positions, pattern_values):
-        active = [idx for idx, value in enumerate(pattern) if value]
-        if len(active) > 1:
-            matrix_ax.plot([x_pos, x_pos], [min(active), max(active)], color="#333333")
-        for y_pos, value in enumerate(pattern):
-            matrix_ax.scatter(
-                x_pos,
-                y_pos,
-                color="#333333" if value else "#D9D9D9",
-                s=36,
-                zorder=3,
-            )
-    matrix_ax.set_yticks(range(len(cols_with_missing)))
-    matrix_ax.set_yticklabels(_rtl_safe_labels(cols_with_missing, ax=matrix_ax))
-    matrix_ax.set_xticks(x_positions)
-    matrix_ax.set_xticklabels([str(index + 1) for index in x_positions])
-    matrix_ax.set_xlabel("Pattern")
-    matrix_ax.invert_yaxis()
+    _draw_upset_matrix(matrix_ax, patterns, cols_with_missing, x_positions)
 
     totals = null_mat[cols_with_missing].sum().to_numpy(dtype=float)
     y_positions = np.arange(len(cols_with_missing))
@@ -429,6 +448,63 @@ def vis_impute_dist(
 # ===========================================================================
 
 
+def _compare_columns(
+    original: pd.DataFrame,
+    column: str | None,
+    columns: list[str] | None,
+) -> list:
+    """Resolve the ordered columns ``miss_impute_compare`` will plot.
+
+    An explicit *column* or *columns* list wins; otherwise every numeric
+    column with missing values in *original* is compared.
+    """
+    if column is not None and columns is not None:
+        raise ValueError("Use either column or columns, not both")
+    if columns is not None:
+        cols_to_plot = list(columns)
+    elif column is not None:
+        cols_to_plot = [column]
+    else:
+        cols_to_plot = [
+            c
+            for c in original.columns
+            if original[c].isnull().any() and pd.api.types.is_numeric_dtype(original[c])
+        ]
+        if not cols_to_plot:
+            raise ValueError(
+                "No numeric columns with missing values are available to compare"
+            )
+    unknown = [name for name in cols_to_plot if name not in original.columns]
+    if unknown:
+        raise ValueError(f"Columns not found in original data: {unknown}")
+    return cols_to_plot
+
+
+def _draw_compare_row(
+    axes_row,
+    col,
+    method_items: list,
+    bins: int,
+    fontsize: int,
+    kwargs: dict,
+) -> str:
+    """Draw one comparison row of histograms; return the row's column label."""
+    col_label = _rtl_safe(str(col))
+    all_vals_col = pd.concat([d[col] for _, d in method_items if col in d.columns])
+    edges = np.histogram_bin_edges(
+        pd.to_numeric(all_vals_col, errors="coerce").dropna(), bins=bins
+    )
+    for col_j, (label, data) in enumerate(method_items):
+        ax_ = axes_row[col_j]
+        if col in data.columns:
+            vals = pd.to_numeric(data[col], errors="coerce").dropna()
+            ax_.hist(vals, bins=edges, color="#4C72B0", edgecolor="white", **kwargs)
+        ax_.set_title(label, fontsize=fontsize)
+        ax_.set_xlabel(col_label, fontsize=fontsize)
+        _clean_ax(ax_)
+    return col_label
+
+
 @_guarded(keeps=_KEEP_NO_ROWS_COLS_OR_MISSING, result="figure")
 def miss_impute_compare(
     original: pd.DataFrame,
@@ -469,27 +545,7 @@ def miss_impute_compare(
     else:
         imputed_dict = imputed
 
-    # Determine columns to compare
-    if column is not None and columns is not None:
-        raise ValueError("Use either column or columns, not both")
-    if columns is not None:
-        cols_to_plot = list(columns)
-    elif column is not None:
-        cols_to_plot = [column]
-    else:
-        cols_to_plot = [
-            c
-            for c in original.columns
-            if original[c].isnull().any() and pd.api.types.is_numeric_dtype(original[c])
-        ]
-        if not cols_to_plot:
-            raise ValueError(
-                "No numeric columns with missing values are available to compare"
-            )
-
-    unknown = [name for name in cols_to_plot if name not in original.columns]
-    if unknown:
-        raise ValueError(f"Columns not found in original data: {unknown}")
+    cols_to_plot = _compare_columns(original, column, columns)
 
     n_cols_plot = len(cols_to_plot)
     n_methods = len(imputed_dict) + 1  # original + each method
@@ -508,19 +564,9 @@ def miss_impute_compare(
     method_items = [("Original", original)] + list(imputed_dict.items())
 
     for row_i, col in enumerate(cols_to_plot):
-        col_label = _rtl_safe(str(col))
-        all_vals_col = pd.concat([d[col] for _, d in method_items if col in d.columns])
-        edges = np.histogram_bin_edges(
-            pd.to_numeric(all_vals_col, errors="coerce").dropna(), bins=bins
+        col_label = _draw_compare_row(
+            axes[row_i], col, method_items, bins, fontsize, kwargs
         )
-        for col_j, (label, data) in enumerate(method_items):
-            ax_ = axes[row_i, col_j]
-            if col in data.columns:
-                vals = pd.to_numeric(data[col], errors="coerce").dropna()
-                ax_.hist(vals, bins=edges, color="#4C72B0", edgecolor="white", **kwargs)
-            ax_.set_title(label, fontsize=fontsize)
-            ax_.set_xlabel(col_label, fontsize=fontsize)
-            _clean_ax(ax_)
         axes[row_i, 0].set_ylabel(col_label, fontsize=fontsize)
 
     fig.suptitle("Imputation comparison", fontsize=fontsize + 1)
