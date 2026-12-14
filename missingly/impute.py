@@ -113,7 +113,12 @@ from missingly.exceptions import (
     InsufficientDataError,
     InvalidStrategyError,
 )
-from missingly.mi_contracts import ImputationPlan, ImputationResult, MIData, MissingnessSchema
+from missingly.mi_contracts import (
+    ImputationPlan,
+    ImputationResult,
+    MIData,
+    MissingnessSchema,
+)
 from missingly._validation import (
     as_base_seed,
     as_generator,
@@ -126,15 +131,27 @@ from missingly._impute_helpers import (
     _split_encode,
     _warn_if_large,
 )
+
 # The MICE engine now lives in missingly.mice; these names are re-exported so
 # the historical ``missingly.impute`` import paths keep working.
 from missingly.mice import _fill_categorical_gaps, impute_mice  # noqa: F401
 from missingly.config import config as _config
 
-_SUPPORTED_STRATEGIES = frozenset({
-    "mean", "median", "mode", "knn", "mice", "rf", "gb",
-    "pmm", "logreg", "polyreg", "polr",
-})
+_SUPPORTED_STRATEGIES = frozenset(
+    {
+        "mean",
+        "median",
+        "mode",
+        "knn",
+        "mice",
+        "rf",
+        "gb",
+        "pmm",
+        "logreg",
+        "polyreg",
+        "polr",
+    }
+)
 _SUPPORTED_KNN_METRICS = frozenset({"euclidean", "mixed"})
 # Strategies whose fit-state is a per-column scalar — the only ones FittedImputer supports.
 _SIMPLE_FIT_STRATEGIES = frozenset({"mean", "median", "mode"})
@@ -143,6 +160,7 @@ _SIMPLE_FIT_STRATEGIES = frozenset({"mean", "median", "mode"})
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
 
 def _warn_if_knn_heavy_categorical(df: pd.DataFrame, n_neighbors: int) -> None:
     """Warn when KNN is applied to a DataFrame dominated by categorical columns."""
@@ -232,7 +250,9 @@ def _impute_central(
     for column, filled in _central_fill_numeric(df, kinds, numeric, strategy).items():
         result[column] = filled
     for column in others:
-        result[column] = fill_missing(df[column], column_mode(df[column], kinds[column]))
+        result[column] = fill_missing(
+            df[column], column_mode(df[column], kinds[column])
+        )
     return result
 
 
@@ -549,9 +569,7 @@ def impute_knn(
     df_work, cat_cols, _, encoder, cat_dtypes = _split_encode(normalized.frame)
     imputer = KNNImputer(n_neighbors=n_neighbors)
     imputed_array = imputer.fit_transform(df_work)
-    df_imputed = pd.DataFrame(
-        imputed_array, index=df.index, columns=df_work.columns
-    )
+    df_imputed = pd.DataFrame(imputed_array, index=df.index, columns=df_work.columns)
     decoded = _decode(df_imputed, cat_cols, encoder, cat_dtypes)
     return restore_dtypes(decoded, normalized, input_order=True)
 
@@ -612,14 +630,6 @@ def impute_pmm(
     FutureWarning
         If ``random_state`` is a boolean; it is treated as ``1`` or ``0``.
 
-    Examples
-    --------
-    >>> import pandas as pd, numpy as np
-    >>> df = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0, 5.0]})
-    >>> result = impute_pmm(df, random_state=0)
-    >>> bool(result["a"].isna().any())
-    False
-
     Notes
     -----
     This is an experimental, single-dataset chained-equations approximation.
@@ -636,6 +646,14 @@ def impute_pmm(
     non-numeric column (``bool``, ``boolean``, ``category``, ``string``,
     ``object``, datetime, timedelta) is filled with its most frequent value
     and keeps its dtype.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({"a": [1.0, np.nan, 3.0, 4.0, 5.0]})
+    >>> result = impute_pmm(df, random_state=0)
+    >>> bool(result["a"].isna().any())
+    False
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")
@@ -694,7 +712,9 @@ def _pmm_sweep(
     """
     for col in num_cols:
         if missing_masks[col].any():
-            _pmm_impute_column(work, col, missing_masks[col], num_cols, rng, n_nearest_donors)
+            _pmm_impute_column(
+                work, col, missing_masks[col], num_cols, rng, n_nearest_donors
+            )
 
 
 def _pmm_finalize(
@@ -734,7 +754,9 @@ def _pmm_finalize(
         if col in work.columns:
             result[col] = restore_numeric(df_norm[col], work[col], kinds[col])
         else:
-            result[col] = fill_missing(df_norm[col], column_mode(df_norm[col], kinds[col]))
+            result[col] = fill_missing(
+                df_norm[col], column_mode(df_norm[col], kinds[col])
+            )
     return result
 
 
@@ -802,11 +824,18 @@ def _pmm_impute_column(
     # constant shifts).  Mixing a drawn recipient score with point-
     # prediction donor scores (the pre-F-003 behaviour) made donor choice
     # depend on the predictors' origin.
-    distances = np.abs(
-        donor_scores[np.newaxis, :] - recipient_scores[:, np.newaxis]
-    )
+    distances = np.abs(donor_scores[np.newaxis, :] - recipient_scores[:, np.newaxis])
     k = min(n_nearest_donors, len(y_obs))
     donor_idx = np.argpartition(distances, k - 1, axis=1)[:, :k]
+    # Canonical donor order: score distance ascending, then donor index
+    # ascending.  ``argpartition`` leaves the top-k in an implementation-
+    # defined order that has changed across NumPy versions, which would map
+    # the seeded draw below to different donors on different stacks (the
+    # same root cause as the weighted hot-deck fix, issue #125).
+    top_dists = np.take_along_axis(distances, donor_idx, axis=1)
+    donor_idx = np.take_along_axis(
+        donor_idx, np.lexsort((donor_idx, top_dists), axis=1), axis=1
+    )
     rand_col = rng.integers(0, k, size=len(recipient_scores))
     chosen_idx = donor_idx[np.arange(len(recipient_scores)), rand_col]
     imputed_vals = y_obs[chosen_idx]
@@ -818,6 +847,7 @@ def _pmm_impute_column(
 # ---------------------------------------------------------------------------
 # KNN Gower helper (referenced by transformer.py)
 # ---------------------------------------------------------------------------
+
 
 def _impute_knn_gower(
     df: pd.DataFrame,
@@ -907,6 +937,7 @@ def _gower_fill_column(
 # ---------------------------------------------------------------------------
 # FittedImputer — fit on train, transform on test (simple strategies only)
 # ---------------------------------------------------------------------------
+
 
 def _learn_fill_value(strategy: str, observed: pd.Series) -> Tuple[Any, bool]:
     """Learn the scalar fill value of one training column.

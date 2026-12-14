@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 
 from missingly.hotdeck import (
+    _pick_inverse_distance_donor,
     impute_hotdeck_random,
     impute_hotdeck_sequential,
     impute_hotdeck_weighted,
@@ -27,6 +28,7 @@ from missingly.transformer import MissinglyImputer
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def numeric_df():
     return pd.DataFrame({"a": [1.0, np.nan, 3.0, np.nan, 5.0]})
@@ -34,10 +36,12 @@ def numeric_df():
 
 @pytest.fixture
 def mixed_df():
-    return pd.DataFrame({
-        "age":  [25.0, np.nan, 35.0, 40.0, np.nan],
-        "city": pd.Categorical(["Paris", "Lyon", np.nan, "Paris", "Lyon"]),
-    })
+    return pd.DataFrame(
+        {
+            "age": [25.0, np.nan, 35.0, 40.0, np.nan],
+            "city": pd.Categorical(["Paris", "Lyon", np.nan, "Paris", "Lyon"]),
+        }
+    )
 
 
 @pytest.fixture
@@ -48,6 +52,7 @@ def no_missing_df():
 # ---------------------------------------------------------------------------
 # impute_hotdeck_random
 # ---------------------------------------------------------------------------
+
 
 class TestHotdeckRandom:
     def test_no_missing_after_imputation(self, mixed_df):
@@ -116,6 +121,7 @@ class TestHotdeckRandom:
 # impute_hotdeck_sequential
 # ---------------------------------------------------------------------------
 
+
 class TestHotdeckSequential:
     def test_forward_locf(self):
         df = pd.DataFrame({"a": [1.0, np.nan, np.nan, 4.0]})
@@ -156,6 +162,7 @@ class TestHotdeckSequential:
 # ---------------------------------------------------------------------------
 # impute_hotdeck_weighted
 # ---------------------------------------------------------------------------
+
 
 class TestHotdeckWeighted:
     def test_no_missing_after_imputation(self, mixed_df):
@@ -209,6 +216,7 @@ class TestHotdeckWeighted:
 # MissinglyImputer(strategy='hotdeck') — inductive random donor policy
 # ---------------------------------------------------------------------------
 
+
 class TestMissinglyImputerHotdeck:
     def test_no_missing_after_fit_transform(self, mixed_df):
         imp = MissinglyImputer(strategy="hotdeck", hotdeck_method="random")
@@ -238,3 +246,96 @@ class TestMissinglyImputerHotdeck:
         """Variants without a train-only donor policy fail in sklearn mode."""
         with pytest.raises(NotImplementedError, match="Only random hot-deck"):
             MissinglyImputer(strategy="hotdeck", hotdeck_method=method).fit(mixed_df)
+
+
+# ---------------------------------------------------------------------------
+# Canonical donor-pool order (issue #125 acceptance: permutation invariance)
+# ---------------------------------------------------------------------------
+
+
+class _PickPosition:
+    """Deterministic stand-in for a Generator that always draws ``position``."""
+
+    def __init__(self, position):
+        self._position = position
+
+    def choice(self, n, p=None):  # noqa: ARG002 - mirrors Generator.choice
+        return self._position
+
+
+class TestCanonicalDonorPoolOrder:
+    """``_pick_inverse_distance_donor`` must order the candidate pool by
+    (distance, index) so a seeded draw cannot depend on NumPy's internal
+    ``argpartition`` ordering, which has changed across versions."""
+
+    def test_pool_is_sorted_by_distance_then_index(self):
+        # Distinct distances: the k smallest values form a unique set, so
+        # only the pool *order* is under test.  For three donors the
+        # canonical pool is distance 0.1 (index 3), then 0.2 (index 1),
+        # then 0.5 (index 0).
+        dists = np.array([0.5, 0.2, 0.6, 0.1, 0.9])
+        for position, expected in [(0, 3), (1, 1), (2, 0)]:
+            chosen = _pick_inverse_distance_donor(dists, 3, _PickPosition(position))
+            assert chosen == expected
+
+    def test_tied_candidates_are_ordered_by_index_within_the_pool(self):
+        # The two 0.5 candidates are tied *inside* the pool (the 0.9 and 1.0
+        # are strictly farther, so the top-3 set is unique).  The canonical
+        # order must be 0.1@0, 0.5@1, 0.5@2 — index breaks the tie, never
+        # NumPy's argpartition internals.
+        dists = np.array([0.1, 0.5, 0.5, 0.9, 1.0])
+        for position, expected in [(0, 0), (1, 1), (2, 2)]:
+            chosen = _pick_inverse_distance_donor(dists, 3, _PickPosition(position))
+            assert chosen == expected
+
+    @pytest.mark.parametrize("seed", [0, 1, 7, 42])
+    def test_seeded_output_is_repeatable(self, seed):
+        """Same frame and seed must give byte-identical output every run."""
+        df = pd.DataFrame(
+            {
+                "x": [1.0, 2.0, 3.0, 4.0, np.nan, np.nan],
+                "y": [10.0, 20.0, np.nan, 40.0, 50.0, 60.0],
+            }
+        )
+        first = impute_hotdeck_weighted(df, n_donors=2, random_state=seed)
+        second = impute_hotdeck_weighted(df, n_donors=2, random_state=seed)
+        pd.testing.assert_frame_equal(first, second)
+
+    def test_swapping_tied_donors_never_changes_the_selection(self):
+        """Issue #125 acceptance: shuffling tied-distance inputs must not
+        change the selection outcome.
+
+        Rows 1 and 2 are identical on every matching feature, so any
+        recipient is exactly tied between them, and both carry the same
+        target value.  Swapping the tied donor rows must therefore leave
+        every imputed value unchanged — for *every* seed, because the draw
+        may legitimately land on either tied donor.
+        """
+        frame = pd.DataFrame(
+            {
+                "x": [1.0, 2.0, 2.0, 3.0, 4.0, 5.0],
+                "y": [10.0, 50.0, 50.0, np.nan, np.nan, 40.0],
+            }
+        )
+        swap = [0, 2, 1, 3, 4, 5]  # exchange only the two tied donor rows
+        shuffled = frame.iloc[swap].reset_index(drop=True)
+        for seed in range(21):
+            baseline = impute_hotdeck_weighted(frame, n_donors=2, random_state=seed)
+            result = impute_hotdeck_weighted(shuffled, n_donors=2, random_state=seed)
+            for pos, orig in enumerate(swap):
+                assert result.loc[pos, "y"] == baseline.loc[orig, "y"], (
+                    f"seed {seed}: row {orig} changed under tied-donor swap"
+                )
+
+    def test_tied_recipient_always_receives_a_tied_donors_value(self):
+        """The recipient at x=3 is exactly tied between the two y=50 donors;
+        no seed may impute any other value."""
+        frame = pd.DataFrame(
+            {
+                "x": [1.0, 2.0, 2.0, 3.0],
+                "y": [10.0, 50.0, 50.0, np.nan],
+            }
+        )
+        for seed in range(21):
+            result = impute_hotdeck_weighted(frame, n_donors=2, random_state=seed)
+            assert result.loc[3, "y"] == 50.0
