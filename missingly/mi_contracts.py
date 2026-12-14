@@ -348,6 +348,17 @@ class FCSKernel(Protocol):
     Implementations receive the current chain state and return values only for
     the target column's missing rows. Kernels must be explicit about their
     stochastic generator and must not mutate ``state`` in place.
+
+    Examples
+    --------
+    >>> import numpy as np, pandas as pd
+    >>> class MeanKernel:
+    ...     def impute(self, state, target, mask, rng):
+    ...         return pd.Series(state[target].mean(), index=state.index[mask])
+    >>> frame = pd.DataFrame({"x": [1.0, np.nan, 3.0]})
+    >>> mask = frame["x"].isna()
+    >>> MeanKernel().impute(frame, "x", mask, np.random.default_rng(0)).tolist()
+    [2.0]
     """
 
     def impute(
