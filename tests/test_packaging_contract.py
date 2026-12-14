@@ -371,3 +371,31 @@ def test_notice_records_the_bundled_font_licence() -> None:
     text = (REPOSITORY_ROOT / "NOTICE").read_text(encoding="utf-8")
     assert "Vazirmatn" in text
     assert "SIL Open Font License" in text
+
+
+# ---------------------------------------------------------------------------
+# Locale message catalogs (GitHub issue #83)
+# ---------------------------------------------------------------------------
+
+_LOCALE_WHEEL_PREFIX = "missingly/locales/"
+_LOCALE_CATALOGS = ("en.json", "fa.json", "de.json")
+
+
+def test_wheel_and_sdist_contain_locale_catalogs(
+    built_distributions: dict[str, Path],
+) -> None:
+    """The i18n catalogs are runtime data and must ship in both dists.
+
+    ``missingly.i18n.Translator`` reads ``missingly/locales/<code>.json``
+    when a report is generated, so a distribution without the catalogs
+    would fail with ``FileNotFoundError`` on the first localised report
+    instead of at install time.
+    """
+    wheel = _wheel_names(built_distributions["wheel"])
+    sdist = _sdist_names(built_distributions["sdist"])
+
+    for catalog in _LOCALE_CATALOGS:
+        assert f"{_LOCALE_WHEEL_PREFIX}{catalog}" in wheel
+        assert any(
+            n.endswith(f"/{_LOCALE_WHEEL_PREFIX}{catalog}") for n in sdist
+        )

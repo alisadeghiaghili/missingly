@@ -48,7 +48,13 @@ Contents
 
    api/index
    examples/index
+   migration_v2
    security
+   rtl
+   sklearn_compliance
+   i18n
+   fcs_engine
+   mi_inference
 
 Indices and tables
 ==================

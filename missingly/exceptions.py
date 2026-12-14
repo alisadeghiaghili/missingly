@@ -14,6 +14,7 @@ Hierarchy
     ├── InvalidStrategyError     # unknown or mis-configured strategy name
     ├── MissingColumnError       # requested column not found in DataFrame
     ├── UnsupportedDtypeError    # column dtype cannot be imputed by the strategy
+    ├── UnsupportedLocaleError   # locale code has no message catalog (i18n)
     └── ConfigurationError       # invalid config value or combination
         └── InvalidSeedError     # random_state is not an accepted seed (also ValueError, TypeError)
 
@@ -32,11 +33,25 @@ missingly.exceptions.InvalidStrategyError: `strategy` must be one of ['mean', 'm
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, List, Optional
 
 
 class MissinglyError(Exception):
-    """Base class for all missingly exceptions."""
+    """Base class for all missingly exceptions.
+
+    Every domain exception in :mod:`missingly.exceptions` inherits from this
+    class, so one ``except MissinglyError`` clause catches the whole family.
+
+    Examples
+    --------
+    >>> from missingly.exceptions import ImputationError, MissinglyError
+    >>> try:
+    ...     raise ImputationError("age", "rf", ValueError("bad"))
+    ... except MissinglyError as err:
+    ...     isinstance(err, ImputationError)
+    True
+    """
 
 
 class ImputationError(MissinglyError):
@@ -253,3 +268,49 @@ class InvalidSeedError(ConfigurationError, ValueError, TypeError):
     >>> str(err)
     'Invalid configuration for `random_state` (got -1): must be non-negative'
     """
+
+
+class UnsupportedLocaleError(MissinglyError, ValueError):
+    """Raised when a locale code has no message catalog.
+
+    The message is intentionally always English and machine-readable:
+    localisation must never change *which* exception type a caller sees,
+    only the human-readable prose they read (issue #83 locale contract).
+    It also subclasses :class:`ValueError` so handlers written against
+    plain ``ValueError`` keep working, mirroring
+    :class:`InvalidSeedError`.
+
+    Parameters
+    ----------
+    locale : str
+        The unsupported locale code that was requested.
+    supported : sequence of str
+        The locale codes that have catalogs.
+
+    Attributes
+    ----------
+    locale : str
+        The rejected locale code.
+    supported : tuple of str
+        The supported locale codes, in canonical order.
+
+    Examples
+    --------
+    >>> err = UnsupportedLocaleError(locale="xx", supported=["en", "fa", "de"])
+    >>> str(err)
+    "Locale 'xx' is not supported. Supported locales: ['en', 'fa', 'de']."
+    >>> err.locale
+    'xx'
+    >>> err.supported
+    ('en', 'fa', 'de')
+    >>> isinstance(err, ValueError)
+    True
+    """
+
+    def __init__(self, locale: str, supported: Sequence[str]) -> None:
+        self.locale = locale
+        self.supported: tuple[str, ...] = tuple(supported)
+        super().__init__(
+            f"Locale {self.locale!r} is not supported. "
+            f"Supported locales: {list(self.supported)}."
+        )
