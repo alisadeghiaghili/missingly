@@ -72,6 +72,8 @@ Die Analyse lief auf dem Arbeitsverzeichnis mit dem Python-Adapter (pyright-pars
 
 **Abschließende Verifizierung (2026-12-14):** Ein frischer Archify-Lauf meldet 1 Befund — 0 Fehler, 1 Warnung, 0 Infos. Die verbleibende Warnung ist die `coupling/concentration`-Tatsache, dass das Paket `missingly` 76 % der analysierten Quellzeilen hält; sie wird mit Begründung akzeptiert: `missingly` ist das einzige Produktionspaket des Projekts, der Anteil ist eine statische Tatsache über ein Einzelpaket-Projekt statt der Beweis, dass ein Modul geteilt werden müsste, und die Befunde zur Dateigröße, die die früheren Aufteilungen begründeten, sind alle aufgelöst. Qualitäts-Gates: Die komplette Suite ist grün (3863 bestanden, 6 übersprungen, inklusive der Golden-Tests und der MICE-Fixtures), mypy ist über 39 Dateien sauber, und der ruff-Ratchet ist mit der aktualisierten Baseline grün (Gesamtschulden gesunken).
 
+**Veröffentlichung (2026-12-14):** Die komplette CI-Matrix wurde grün und Version `2.0.2` wurde auf PyPI und als GitHub Release (Tag `v2.0.2`) veröffentlicht. Die Veröffentlichung enthält die unter `2.0.2` im Changelog gelisteten Änderungen — alles interne Refaktorisierung ohne Änderung der öffentlichen API — auf Basis von `2.0.1`.
+
 ---
 
 <p id="fn-static-analysis" dir="ltr" align="left"><strong>1.</strong> <bdi>Static analysis</bdi> — Untersuchung des Quellcodes ohne seine Ausführung. Befunde sind Wartungssignale, kein Beweis für Laufzeitfehler. <a href="#fnref-static-analysis" aria-label="Zurück zum Text">↩</a></p>

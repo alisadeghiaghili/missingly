@@ -72,6 +72,8 @@ The analysis ran on the working tree with the Python adapter (pyright-parser, Py
 
 **Final verification (2026-12-14):** A fresh Archify run reports 1 finding — 0 errors, 1 warning, 0 info. The remaining warning is the `coupling/concentration` fact that the `missingly` package holds 76% of the analysed source lines; it is accepted with reason: `missingly` is the project's only production package, the share is a static fact about a single-package project rather than evidence that a module should be split, and the file-level size warnings that drove the earlier splits are all resolved. Quality gates: the full suite is green (3863 passed, 6 skipped, including the golden tests and the MICE fixtures), mypy is clean over 39 files, and the ruff ratchet is green with the refreshed baseline (total debt decreased).
 
+**Release (2026-12-14):** The full CI matrix went green and version `2.0.2` was published to PyPI and as a GitHub Release (tag `v2.0.2`). The release contains the changes listed under `2.0.2` in the changelog — all internal refactoring with no public API change — on top of `2.0.1`.
+
 ---
 
 <p id="fn-static-analysis" dir="ltr" align="left"><strong>1.</strong> <bdi>Static analysis</bdi> — examining source code without executing it. Findings are maintenance signals, not proof of runtime defects. <a href="#fnref-static-analysis" aria-label="Back to text">↩</a></p>

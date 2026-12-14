@@ -81,6 +81,8 @@
 
 <p dir="rtl" align="right"><strong>راستی‌آزمایی نهایی (۲۰۲۶-۱۲-۱۴):</strong> یک اجرای تازهٔ Archify <bdi dir="rtl">۱</bdi> یافته گزارش می‌دهد — <bdi dir="rtl">۰</bdi> خطا، <bdi dir="rtl">۱</bdi> هشدار، <bdi dir="rtl">۰</bdi> اطلاع. هشدار باقی‌مانده همان واقعیت <code dir="ltr">coupling/concentration</code> است که بستهٔ <code dir="ltr">missingly</code> <bdi dir="rtl">۷۶٪</bdi> از خطوط منبع تحلیل‌شده را در اختیار دارد؛ با دلیل پذیرفته می‌شود: <code dir="ltr">missingly</code> تنها بستهٔ تولیدی پروژه است، این سهم یک واقعیت ایستا دربارهٔ یک پروژهٔ تک‌بسته‌ای است و نه اثباتی که ماژولی باید شکسته شود، و هشدارهای اندازهٔ فایل که شکست‌های قبلی را پیش راندند همگی حل شده‌اند. دروازه‌های کیفیت: مجموعه‌تست کامل سبز است (<bdi dir="rtl">۳۸۶۳</bdi> موفق، <bdi dir="rtl">۶</bdi> ردشده، از جمله تست‌های طلایی و فیکسچرهای MICE)، mypy روی <bdi dir="rtl">۳۹</bdi> فایل پاک است، و ratchet راف با مبنای تازه‌سازی‌شده سبز است (بدهی کل کاهش یافت).</p>
 
+<p dir="rtl" align="right"><strong>انتشار (۲۰۲۶-۱۲-۱۴):</strong> ماتریس کامل CI سبز شد و نسخهٔ <bdi dir="ltr">2.0.2</bdi> روی PyPI و به‌عنوان GitHub Release (تگ <bdi dir="ltr">v2.0.2</bdi>) منتشر شد. این انتشار شامل تغییرات فهرست‌شده زیر بخش <bdi dir="ltr">2.0.2</bdi> در چنج‌لاگ است — همگی ریفکتور داخلی بدون تغییر API عمومی — روی نسخهٔ <bdi dir="ltr">2.0.1</bdi>.</p>
+
 <hr>
 
 <p id="fn-static-analysis" dir="rtl" align="right"><strong>۱.</strong> <bdi dir="ltr">Static analysis</bdi> — بررسی کد منبع بدون اجرای آن. یافته‌ها سیگنال نگهداشت‌اند، نه اثبات نقص زمان اجرا. <a href="#fnref-static-analysis" aria-label="بازگشت به متن">↩</a></p>
