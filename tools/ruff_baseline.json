@@ -3,6 +3,7 @@
     "missingly/__init__.py",
     "missingly/_deprecation.py",
     "missingly/_distance.py",
+    "missingly/_model_impute.py",
     "missingly/_validation.py",
     "missingly/benchmark.py",
     "missingly/compare.py",
@@ -60,6 +61,7 @@
     "tests/test_standalone_imputers.py",
     "tests/test_statistical_conformance.py",
     "tests/test_stats.py",
+    "tests/test_strict_mode_contract.py",
     "tests/test_summary.py",
     "tests/test_timeseries.py",
     "tests/test_timeseries_summary.py",
@@ -99,6 +101,21 @@
     "missingly/_impute_helpers.py": {
       "PD011": 1,
       "UP045": 1
+    },
+    "missingly/_model_impute.py": {
+      "ARG001": 1,
+      "E501": 9,
+      "N803": 5,
+      "N806": 28,
+      "PD011": 13,
+      "PLC0415": 1,
+      "PLR0912": 1,
+      "PLR0915": 1,
+      "PLR2004": 5,
+      "TRY003": 2,
+      "UP006": 2,
+      "UP035": 2,
+      "UP045": 7
     },
     "missingly/_validation.py": {
       "ARG001": 1,
@@ -174,21 +191,15 @@
       "TRY003": 3
     },
     "missingly/impute.py": {
-      "ARG001": 1,
-      "E501": 20,
-      "F401": 12,
-      "N803": 5,
-      "N806": 32,
-      "PD011": 13,
-      "PLC0415": 2,
-      "PLR0912": 1,
-      "PLR0915": 1,
-      "PLR2004": 5,
-      "TRY003": 6,
-      "UP006": 11,
+      "E501": 10,
+      "F401": 11,
+      "N806": 4,
+      "PLC0415": 1,
+      "TRY003": 4,
+      "UP006": 9,
       "UP035": 3,
       "UP037": 1,
-      "UP045": 9
+      "UP045": 2
     },
     "missingly/manipulation.py": {
       "E501": 1,

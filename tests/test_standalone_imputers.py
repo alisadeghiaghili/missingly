@@ -128,7 +128,7 @@ def test_logreg_estimator_failure_has_explicit_fallback_and_strict_error_taxonom
             raise ValueError("synthetic ill-conditioned fit")
 
     monkeypatch.setattr(
-        "missingly.impute.LogisticRegression",
+        "missingly._model_impute.LogisticRegression",
         FailingLogisticRegression,
     )
     frame = pd.DataFrame(

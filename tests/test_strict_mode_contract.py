@@ -55,7 +55,9 @@ def test_logreg_rejects_non_boolean_override_before_model_execution(
 ):
     """A truthy string is not a valid strict-mode override or estimator input."""
     _reset_never_run_estimator()
-    monkeypatch.setattr("missingly.impute.LogisticRegression", _NeverRunEstimator)
+    monkeypatch.setattr(
+        "missingly._model_impute.LogisticRegression", _NeverRunEstimator
+    )
     original = binary_frame.copy(deep=True)
 
     with pytest.raises(ConfigurationError, match="strict_mode"):
@@ -82,8 +84,12 @@ def test_model_imputers_reject_integer_strict_mode_before_shared_estimator_execu
 ):
     """The shared RF/GB path rejects ``1`` instead of treating it as ``True``."""
     _reset_never_run_estimator()
-    monkeypatch.setattr(f"missingly.impute.{regressor_name}", _NeverRunEstimator)
-    monkeypatch.setattr(f"missingly.impute.{classifier_name}", _NeverRunEstimator)
+    monkeypatch.setattr(
+        f"missingly._model_impute.{regressor_name}", _NeverRunEstimator
+    )
+    monkeypatch.setattr(
+        f"missingly._model_impute.{classifier_name}", _NeverRunEstimator
+    )
     original = binary_frame.copy(deep=True)
 
     with pytest.raises(ConfigurationError, match="strict_mode"):
@@ -100,7 +106,9 @@ def test_invalid_global_strict_mode_fails_before_logreg_model_execution(
 ):
     """An invalid package default must fail before it can affect model behavior."""
     _reset_never_run_estimator()
-    monkeypatch.setattr("missingly.impute.LogisticRegression", _NeverRunEstimator)
+    monkeypatch.setattr(
+        "missingly._model_impute.LogisticRegression", _NeverRunEstimator
+    )
     monkeypatch.setattr("missingly.impute._config.strict_mode", "enabled")
     original = binary_frame.copy(deep=True)
 

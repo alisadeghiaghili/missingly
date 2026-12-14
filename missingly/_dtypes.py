@@ -685,6 +685,12 @@ def _output_order(
 # ---------------------------------------------------------------------------
 # Opaque dtypes the previous release imputed without error; they now only warn.
 _LEGACY_ENCODED = frozenset({ColumnKind.DATETIME})
+# Column kinds the conditional imputers (logreg/polyreg/polr) and the
+# KNN-Gower path accept as deprecated nominal-category targets; they now
+# only warn.  Shared by impute.py and _model_impute.py.
+_LEGACY_CONDITIONAL = frozenset(
+    {ColumnKind.DATETIME, ColumnKind.TIMEDELTA, ColumnKind.MIXED}
+)
 
 
 def _normalize_missing(df: pd.DataFrame) -> pd.DataFrame:

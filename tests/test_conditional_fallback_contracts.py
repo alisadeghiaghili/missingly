@@ -191,7 +191,7 @@ def test_polyreg_recovers_from_value_error_or_raises_in_strict_mode(monkeypatch)
     original = frame.copy(deep=True)
     expected_mode = frame["target"].dropna().mode().iloc[0]
     monkeypatch.setattr(
-        "missingly.impute.LogisticRegression",
+        "missingly._model_impute.LogisticRegression",
         _ValueErrorLogisticRegression,
     )
 
@@ -213,7 +213,7 @@ def test_polyreg_recovers_from_value_error_or_raises_in_strict_mode(monkeypatch)
 def test_polyreg_does_not_hide_unexpected_backend_errors(monkeypatch):
     """polyreg must not translate programming or unsupported backend errors."""
     monkeypatch.setattr(
-        "missingly.impute.LogisticRegression",
+        "missingly._model_impute.LogisticRegression",
         _RuntimeErrorLogisticRegression,
     )
 
@@ -282,7 +282,7 @@ def test_polr_uses_mode_when_both_conditional_backends_fail(monkeypatch):
     """A recoverable double backend failure falls back without altering observations."""
     monkeypatch.setattr(ordinal_model, "OrderedModel", _ValueErrorOrderedModel)
     monkeypatch.setattr(
-        "missingly.impute.LogisticRegression",
+        "missingly._model_impute.LogisticRegression",
         _ValueErrorLogisticRegression,
     )
     frame = _ordinal_frame()
@@ -305,7 +305,7 @@ def test_polr_does_not_hide_unexpected_multinomial_errors(monkeypatch):
     """polr must leave unsupported multinomial backend errors observable."""
     monkeypatch.setattr(ordinal_model, "OrderedModel", _ValueErrorOrderedModel)
     monkeypatch.setattr(
-        "missingly.impute.LogisticRegression",
+        "missingly._model_impute.LogisticRegression",
         _RuntimeErrorLogisticRegression,
     )
 
