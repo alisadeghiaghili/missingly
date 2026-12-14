@@ -381,6 +381,20 @@ class TestMatrixPlotsBranches:
         assert mask.shape == (2, 2)
         assert mask.all()
 
+    def test_insignificant_pair_mask_tolerates_scipy_raising(self) -> None:
+        """Older scipy (1.13, the last line for Python 3.9) raises on
+        non-finite input instead of returning a NaN p-value; the pair must
+        stay masked either way. Simulated here on any stack."""
+
+        def _raising_pearsonr(_left, _right):
+            raise ValueError
+
+        with mock.patch("scipy.stats.pearsonr", _raising_pearsonr):
+            sub = pd.DataFrame({"a": [0.0, 1.0], "b": [1.0, 0.0]})
+            mask = _insignificant_pair_mask(sub, ["a", "b"], 0.05)
+        assert mask.shape == (2, 2)
+        assert mask.all()
+
 
 # ---------------------------------------------------------------------------
 # special_plots — comparison, shadow scatter, parallel coords branches

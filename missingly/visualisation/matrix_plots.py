@@ -475,7 +475,15 @@ def _insignificant_pair_mask(
             right = sub[right_col]
             if left.nunique() < 2 or right.nunique() < 2:
                 continue
-            _, p_value = pearsonr(left, right)
+            try:
+                _, p_value = pearsonr(left, right)
+            except ValueError:
+                # Older scipy (e.g. 1.13, the last line supporting Python 3.9)
+                # raises on non-finite input instead of returning a non-finite
+                # p-value. The documented contract is that such pairs stay
+                # masked (p = 1), so skip them; newer scipy returns NaN, which
+                # the isfinite guard below already treats the same way.
+                continue
             if np.isfinite(p_value):
                 p_values[left_idx, right_idx] = p_value
                 p_values[right_idx, left_idx] = p_value
