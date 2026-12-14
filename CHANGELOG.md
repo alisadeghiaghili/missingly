@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `missingly.impute_auto` (issue #132) — an explicit "fill the gaps
+  sensibly" entry point that picks the appropriate imputer per column
+  instead of requiring the caller to choose: numeric columns receive a
+  central tendency (`strategy="median"` by default, robust to outliers;
+  `"mean"` available), and every other dtype (bool, boolean, category,
+  string, object, datetime, timedelta) receives its most frequent value.
+  Complete columns keep their exact dtype and values; nullable integers
+  and float32 are preserved per the `impute_mean`/`impute_median` dtype
+  contract. Also exposed as `df.miss.impute_auto(...)` and via
+  `df.miss.impute("auto")`. Model-based families (k-NN, PMM, MICE, forests,
+  hot-deck) and time-indexed data (`impute_ts`) remain explicit functions —
+  auto-selection cannot safely infer those from the frame alone.
 - `missingly.impute_fcs` — a fully conditional specification (FCS)
   multiple-imputation engine (issue #71, successor to #44) with explicit
   per-target-type conditional-model contracts: Bayesian-ridge posterior

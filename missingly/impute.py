@@ -468,6 +468,99 @@ def impute_mode(
     return result
 
 
+_AUTO_STRATEGIES = ("median", "mean")
+
+
+def impute_auto(
+    df: pd.DataFrame,
+    strategy: str = "median",
+) -> pd.DataFrame:
+    """Impute every column with its automatically selected default.
+
+    One entry point for "fill the gaps sensibly": numeric columns receive a
+    central tendency, every other dtype receives its most frequent value.
+    The selection contract is fixed and documented:
+
+    ============================================  ==========================
+    column dtype family                           imputed with
+    ============================================  ==========================
+    numeric (``int*``, ``float*``, nullable       *strategy* (default
+    ``Int*`` / ``Float*``)                        ``"median"``, robust to
+                                                  outliers; ``"mean"``
+                                                  available)
+    ``bool``, ``boolean``, ``category``,          mode
+    ``string``, ``object``
+    datetime (naive or tz-aware), timedelta       mode
+    ============================================  ==========================
+
+    Columns without missing values keep their exact dtype and values. A
+    nullable integer column keeps its dtype when every fill value is
+    integral and becomes ``Float64`` otherwise; a ``float32`` column stays
+    ``float32``.
+
+    For model-based imputation (k-NN, PMM, MICE, forests, hot-deck) call
+    the explicit functions directly: which family suits a dataset depends
+    on its size, structure and downstream use, and auto-selection cannot
+    safely infer those from the frame alone. For time-indexed data use
+    :func:`missingly.timeseries.impute_ts`, which is interpolation-aware.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Input DataFrame.
+    strategy : str, default ``"median"``
+        Central-tendency strategy for numeric columns: ``"median"``
+        (default; robust to outliers) or ``"mean"``.
+
+    Returns
+    -------
+    pd.DataFrame
+        Copy of *df* with missing values replaced per the contract above.
+
+    Raises
+    ------
+    TypeError
+        If *df* is not a :class:`pandas.DataFrame`.
+    ValueError
+        If *df* is empty.
+    InvalidStrategyError
+        If *strategy* is not ``"median"`` or ``"mean"``.
+    InsufficientDataError
+        If a column requiring imputation has no observed values.
+
+    Notes
+    -----
+    **Dtype handling.** Delegates to :func:`impute_median` /
+    :func:`impute_mean`, which carry the full dtype contract: numeric
+    columns are filled with the chosen central tendency and every other
+    column (``bool``, ``boolean``, ``category``, ``string``, ``object``,
+    datetime, timedelta) with its most frequent value, so no dtype causes
+    an error. Only columns with missing values are rewritten.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({
+    ...     "num": [1.0, np.nan, 3.0],
+    ...     "cat": ["a", np.nan, "a"],
+    ... })
+    >>> impute_auto(df)["num"].tolist()
+    [1.0, 2.0, 3.0]
+    >>> impute_auto(df)["cat"].tolist()
+    ['a', 'a', 'a']
+    """
+    validate_dataframe(df, param="df")
+    if strategy not in _AUTO_STRATEGIES:
+        raise InvalidStrategyError(
+            param="strategy",
+            got=strategy,
+            allowed=sorted(_AUTO_STRATEGIES),
+        )
+    if strategy == "median":
+        return impute_median(df)
+    return impute_mean(df)
+
+
 def impute_knn(
     df: pd.DataFrame,
     n_neighbors: int = 5,

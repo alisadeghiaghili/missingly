@@ -315,3 +315,24 @@ def test_impute_fcs_fills_missing_cells_via_public_namespace():
     pd.testing.assert_series_equal(
         result.loc[[0, 2], "a"], df.loc[[0, 2], "a"], check_names=False
     )
+
+
+# ---------------------------------------------------------------------------
+# Automatic imputation (issue #132) — additive public surface
+# ---------------------------------------------------------------------------
+
+
+def test_impute_auto_exported_and_callable():
+    """impute_auto is a public, callable member of the package namespace."""
+    assert hasattr(missingly, "impute_auto")
+    assert callable(missingly.impute_auto)
+    assert "impute_auto" in missingly.__all__
+
+
+def test_impute_auto_fills_mixed_frame_via_public_namespace():
+    """A public-namespace smoke run fills numeric and categorical columns."""
+    df = pd.DataFrame({"num": [1.0, np.nan, 3.0], "cat": ["a", np.nan, "a"]})
+    result = missingly.impute_auto(df)
+    assert not result.isna().any().any()
+    assert result["num"].tolist() == [1.0, 2.0, 3.0]
+    assert result["cat"].tolist() == ["a", "a", "a"]

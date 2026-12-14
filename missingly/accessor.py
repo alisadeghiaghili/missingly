@@ -71,6 +71,7 @@ from .impute import (
     impute_mean,
     impute_median,
     impute_mode,
+    impute_auto,
     impute_knn,
     impute_mice,
     impute_rf,
@@ -420,6 +421,7 @@ class MissinglyAccessor:
             "mean": impute_mean,
             "median": impute_median,
             "mode": impute_mode,
+            "auto": impute_auto,
             "knn": impute_knn,
             "mice": impute_mice,
             "rf": impute_rf,
@@ -482,6 +484,30 @@ class MissinglyAccessor:
         3.0
         """
         return impute_median(self._df, **kwargs)
+
+    @_mirror(_impute.impute_auto)
+    def impute_auto(self, **kwargs: Any) -> pd.DataFrame:
+        """Impute every column with its automatically selected default.
+
+        Parameters
+        ----------
+        **kwargs
+            Same parameters as :func:`missingly.impute.impute_auto` (for
+            example ``strategy="mean"``), without the DataFrame.
+
+        Returns
+        -------
+        pd.DataFrame
+
+        Examples
+        --------
+        >>> import pandas as pd
+        >>> import missingly
+        >>> frame = pd.DataFrame({"a": [1.0, None, 3.0], "b": ["x", None, "x"]})
+        >>> frame.miss.impute_auto()["b"].tolist()
+        ['x', 'x', 'x']
+        """
+        return impute_auto(self._df, **kwargs)
 
     @_mirror(_impute.impute_mode)
     def impute_mode(self, **kwargs: Any) -> pd.DataFrame:

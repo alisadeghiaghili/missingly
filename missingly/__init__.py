@@ -20,7 +20,7 @@ Public API
 
 **Imputation**::
 
-    impute_mean, impute_median, impute_mode,
+    impute_mean, impute_median, impute_mode, impute_auto,
     impute_knn, impute_mice, impute_rf, impute_gb,
     impute_hotdeck_random, impute_hotdeck_sequential, impute_hotdeck_weighted,
     make_imputer, impute_fcs
@@ -136,6 +136,7 @@ from missingly.impute import (
     impute_mean,
     impute_median,
     impute_mode,
+    impute_auto,
     impute_knn,
     impute_mice,
     impute_pmm,
@@ -342,7 +343,7 @@ __all__ = [
     # Diagnosis
     "mcar_test", "missingness_association_test", "mar_mnar_test", "diagnose_missing", "mice_convergence", "plot_mice_convergence",
     # Imputation — simple
-    "impute_mean", "impute_median", "impute_mode",
+    "impute_mean", "impute_median", "impute_mode", "impute_auto",
     # Imputation — model-based
     "impute_knn", "impute_mice", "impute_pmm",
     "impute_logreg", "impute_polyreg", "impute_polr",
