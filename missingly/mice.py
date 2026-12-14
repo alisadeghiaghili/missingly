@@ -530,6 +530,158 @@ def _validate_bounds_intervals(bounds: dict[Any, Any]) -> None:
             raise ValueError("bounds lower limit must not exceed upper limit")
 
 
+def _resolve_imputation_mask(
+    where: pd.DataFrame | None,
+    df_norm: pd.DataFrame,
+    original_missing_mask: pd.DataFrame,
+) -> pd.DataFrame:
+    """Validate the ``where`` execution control and return the imputation mask.
+
+    ``None`` permits imputation of every originally missing cell; an aligned
+    boolean mask may only restrict that set, never enlarge it.
+    """
+    if where is None:
+        return original_missing_mask.copy()
+    if not isinstance(where, pd.DataFrame):
+        raise TypeError("where must be a pandas DataFrame")
+    if not where.index.equals(df_norm.index) or tuple(where.columns) != tuple(df_norm.columns):
+        raise ValueError("where must align exactly with df index and columns")
+    if not all(pd.api.types.is_bool_dtype(dtype) for dtype in where.dtypes):
+        raise TypeError("where must contain only boolean columns")
+    if where.isna().to_numpy().any():
+        raise ValueError("where must not contain missing values")
+    if (where & ~original_missing_mask).any(axis=None):
+        raise ValueError("where cannot request imputation of observed cells")
+    return original_missing_mask & where
+
+
+def _validate_predictor_matrix(
+    predictor_matrix: pd.DataFrame | None,
+    columns: pd.Index,
+) -> pd.DataFrame | None:
+    """Validate the ``predictor_matrix`` execution control.
+
+    Returns ``None`` when no matrix was supplied; otherwise the boolean-cast
+    matrix — a square 0/1 or boolean frame indexed and columned by *columns*
+    whose diagonal contains only zeros.
+    """
+    if predictor_matrix is None:
+        return None
+    if not isinstance(predictor_matrix, pd.DataFrame):
+        raise TypeError("predictor_matrix must be a pandas DataFrame")
+    expected_labels = tuple(columns)
+    if tuple(predictor_matrix.index) != expected_labels or tuple(predictor_matrix.columns) != expected_labels:
+        raise ValueError("predictor_matrix labels must exactly match df.columns")
+    values = predictor_matrix.to_numpy()
+    if pd.isna(values).any() or not np.isin(values, [False, True, 0, 1]).all():
+        raise ValueError("predictor_matrix values must be boolean or 0/1")
+    if np.any(np.diag(values.astype(bool))):
+        raise ValueError("predictor_matrix diagonal must contain only zero values")
+    return predictor_matrix.astype(bool)
+
+
+def _resolve_bounds(
+    bounds: dict[str, tuple[float, float]] | None,
+    df_norm: pd.DataFrame,
+) -> dict[str, tuple[float, float]] | None:
+    """Validate the ``bounds`` control and drop non-numeric target columns.
+
+    Returns ``None`` when no bounds were supplied; otherwise the cleaned
+    mapping after boolean-column bounds have been dropped and the remaining
+    intervals have been checked by :func:`_validate_bounds_intervals`.
+    """
+    if bounds is None:
+        return None
+    if not isinstance(bounds, dict):
+        raise TypeError("bounds must be a dictionary of column intervals")
+    unknown_bounds = sorted(set(bounds) - set(df_norm.columns))
+    if unknown_bounds:
+        raise ValueError(f"bounds contains unknown columns: {unknown_bounds}")
+    cleaned = _drop_boolean_bounds(df_norm, bounds)
+    _validate_bounds_intervals(cleaned)
+    return cleaned
+
+
+def _require_observed_targets(
+    missing_targets: list,
+    original_missing_mask: pd.DataFrame,
+) -> None:
+    """Raise :class:`InsufficientDataError` for targets without observed values."""
+    for column in missing_targets:
+        n_observed = int((~original_missing_mask[column]).sum())
+        if n_observed == 0:
+            raise InsufficientDataError(
+                column=column,
+                n_observed=0,
+                n_required=1,
+            )
+
+
+def _build_imputation_result(
+    df: pd.DataFrame,
+    df_norm: pd.DataFrame,
+    results: list,
+    imputation_mask: pd.DataFrame,
+    retained_missing_mask: pd.DataFrame,
+    where: pd.DataFrame | None,
+    estimator,
+    n_imputations: int,
+    max_iter: int,
+    chain_seeds: tuple,
+) -> ImputationResult:
+    """Assemble the immutable :class:`ImputationResult` for ``return_result``.
+
+    *results* is the list of ``(frame, history)`` pairs produced by one
+    :func:`impute_mice` chain run.
+    """
+    frames, histories = zip(*results)
+    methods, conditional_contract, limitation = _mice_conditional_model_contract(
+        df_norm,
+        estimator,
+    )
+    schema = MissingnessSchema.from_dataframe(
+        df,
+        imputation_mask=imputation_mask,
+    )
+    provenance = {
+        "engine": "impute_mice",
+        "history": "per_iteration_mean",
+        "conditional_model_contract": conditional_contract,
+    }
+    if where is not None:
+        provenance["where_mask"] = "original_missing_subset"
+    plan = ImputationPlan(
+        methods=methods,
+        n_imputations=n_imputations,
+        max_iter=max_iter,
+        seed_sequence=chain_seeds,
+        provenance=provenance,
+    )
+    data = MIData(df.copy(deep=True), schema, plan, tuple(frames))
+    contract_histories = tuple(
+        {column: tuple(float(value) for value in trace) for column, trace in history.items()}
+        for history in histories
+    )
+    warnings = [
+        "Convergence has not been assessed. Run mice_convergence on the "
+        "returned histories before interpreting chain stability.",
+    ]
+    if limitation is not None:
+        warnings.append(limitation)
+    return ImputationResult(
+        data=data,
+        histories=contract_histories,
+        warnings=tuple(warnings),
+        validation={
+            "structural_validation_passed": True,
+            "convergence_assessed": False,
+            "structural_missingness_retained": bool(
+                retained_missing_mask.any(axis=None)
+            ),
+        },
+    )
+
+
 def impute_mice(
     df: pd.DataFrame,
     max_iter: int = 10,
@@ -726,56 +878,18 @@ def impute_mice(
     _warn_if_large(df, "impute_mice")
     df_norm = _normalize_missing(df)
     original_missing_mask = df_norm.isna()
-    if where is None:
-        imputation_mask = original_missing_mask.copy()
-    else:
-        if not isinstance(where, pd.DataFrame):
-            raise TypeError("where must be a pandas DataFrame")
-        if not where.index.equals(df_norm.index) or tuple(where.columns) != tuple(df_norm.columns):
-            raise ValueError("where must align exactly with df index and columns")
-        if not all(pd.api.types.is_bool_dtype(dtype) for dtype in where.dtypes):
-            raise TypeError("where must contain only boolean columns")
-        if where.isna().to_numpy().any():
-            raise ValueError("where must not contain missing values")
-        if (where & ~original_missing_mask).any(axis=None):
-            raise ValueError("where cannot request imputation of observed cells")
-        imputation_mask = original_missing_mask & where
+    imputation_mask = _resolve_imputation_mask(where, df_norm, original_missing_mask)
     retained_missing_mask = original_missing_mask & ~imputation_mask
     missing_targets = [column for column in df_norm.columns if imputation_mask[column].any()]
     if visit_sequence is not None:
         _validate_visit_sequence(visit_sequence, df_norm.columns, missing_targets)
-    if predictor_matrix is not None:
-        if not isinstance(predictor_matrix, pd.DataFrame):
-            raise TypeError("predictor_matrix must be a pandas DataFrame")
-        expected_labels = tuple(df_norm.columns)
-        if tuple(predictor_matrix.index) != expected_labels or tuple(predictor_matrix.columns) != expected_labels:
-            raise ValueError("predictor_matrix labels must exactly match df.columns")
-        values = predictor_matrix.to_numpy()
-        if pd.isna(values).any() or not np.isin(values, [False, True, 0, 1]).all():
-            raise ValueError("predictor_matrix values must be boolean or 0/1")
-        if np.any(np.diag(values.astype(bool))):
-            raise ValueError("predictor_matrix diagonal must contain only zero values")
-        predictor_matrix = predictor_matrix.astype(bool)
-    if bounds is not None:
-        if not isinstance(bounds, dict):
-            raise TypeError("bounds must be a dictionary of column intervals")
-        unknown_bounds = sorted(set(bounds) - set(df_norm.columns))
-        if unknown_bounds:
-            raise ValueError(f"bounds contains unknown columns: {unknown_bounds}")
-        bounds = _drop_boolean_bounds(df_norm, bounds)
-        _validate_bounds_intervals(bounds)
+    predictor_matrix = _validate_predictor_matrix(predictor_matrix, df_norm.columns)
+    bounds = _resolve_bounds(bounds, df_norm)
 
     normalized = normalize_frame(
         df_norm, "mice", targets=missing_targets, deprecated=_LEGACY_ENCODED
     )
-    for column in missing_targets:
-        n_observed = int((~original_missing_mask[column]).sum())
-        if n_observed == 0:
-            raise InsufficientDataError(
-                column=column,
-                n_observed=0,
-                n_required=1,
-            )
+    _require_observed_targets(missing_targets, original_missing_mask)
 
     def _single_chain(
         seed: int,
@@ -821,51 +935,17 @@ def impute_mice(
 
     if return_result:
         results = [_single_chain(seed) for seed in chain_seeds]
-        frames, histories = zip(*results)
-        methods, conditional_contract, limitation = _mice_conditional_model_contract(
-            df_norm,
-            estimator,
-        )
-        schema = MissingnessSchema.from_dataframe(
+        return _build_imputation_result(
             df,
-            imputation_mask=imputation_mask,
-        )
-        provenance = {
-            "engine": "impute_mice",
-            "history": "per_iteration_mean",
-            "conditional_model_contract": conditional_contract,
-        }
-        if where is not None:
-            provenance["where_mask"] = "original_missing_subset"
-        plan = ImputationPlan(
-            methods=methods,
-            n_imputations=n_imputations,
-            max_iter=max_iter,
-            seed_sequence=chain_seeds,
-            provenance=provenance,
-        )
-        data = MIData(df.copy(deep=True), schema, plan, tuple(frames))
-        contract_histories = tuple(
-            {column: tuple(float(value) for value in trace) for column, trace in history.items()}
-            for history in histories
-        )
-        warnings = [
-            "Convergence has not been assessed. Run mice_convergence on the "
-            "returned histories before interpreting chain stability.",
-        ]
-        if limitation is not None:
-            warnings.append(limitation)
-        return ImputationResult(
-            data=data,
-            histories=contract_histories,
-            warnings=tuple(warnings),
-            validation={
-                "structural_validation_passed": True,
-                "convergence_assessed": False,
-                "structural_missingness_retained": bool(
-                    retained_missing_mask.any(axis=None)
-                ),
-            },
+            df_norm,
+            results,
+            imputation_mask,
+            retained_missing_mask,
+            where,
+            estimator,
+            n_imputations,
+            max_iter,
+            chain_seeds,
         )
 
     if n_imputations == 1:
