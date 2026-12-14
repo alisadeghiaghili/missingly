@@ -208,9 +208,19 @@ def _empty_result(frame: Any, fields: list[tuple[str, str]]) -> Any:
     pyspark.sql.DataFrame
         A zero-row DataFrame with exactly the given columns.
     """
+    from pyspark.sql import types as _spark_types  # noqa: PLC0415
     from pyspark.sql.types import StructField, StructType  # noqa: PLC0415
 
-    schema = StructType([StructField(name, kind) for name, kind in fields])
+    # pyspark's StructField requires an actual DataType instance, while the
+    # adapters describe their result columns with simple type names.
+    _type_classes = {
+        "string": _spark_types.StringType,
+        "long": _spark_types.LongType,
+        "double": _spark_types.DoubleType,
+    }
+    schema = StructType(
+        [StructField(name, _type_classes[kind]()) for name, kind in fields]
+    )
     return frame.sparkSession.createDataFrame([], schema)
 
 

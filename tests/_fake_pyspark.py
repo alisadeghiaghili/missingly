@@ -718,6 +718,27 @@ class StructField:
         self.nullable = nullable
 
 
+class StringType:
+    """Mirrors :class:`pyspark.sql.types.StringType` (marker)."""
+
+    def __repr__(self) -> str:
+        return "StringType"
+
+
+class LongType:
+    """Mirrors :class:`pyspark.sql.types.LongType` (marker)."""
+
+    def __repr__(self) -> str:
+        return "LongType"
+
+
+class DoubleType:
+    """Mirrors :class:`pyspark.sql.types.DoubleType` (marker)."""
+
+    def __repr__(self) -> str:
+        return "DoubleType"
+
+
 class StructType:
     """Mirrors :class:`pyspark.sql.types.StructType`."""
 
@@ -912,6 +933,9 @@ def build_fake_pyspark() -> dict:
 
     types_module.StructField = StructField
     types_module.StructType = StructType
+    types_module.StringType = StringType
+    types_module.LongType = LongType
+    types_module.DoubleType = DoubleType
 
     pyspark.sql = sql
     pyspark.sql.functions = functions
