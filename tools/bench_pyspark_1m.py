@@ -312,7 +312,7 @@ def run_benchmark(rows: int, null_rate: float, seed: int) -> dict[str, Any]:
     return {"phases": phases, "results": results, "rows": rows}
 
 
-def check_parity(results: dict[str, Any]) -> list[str]:
+def check_parity(results: dict[str, Any], rows: int) -> list[str]:
     """Re-verify pandas vs Spark count parity at the benchmark scale."""
     problems: list[str] = []
     summary = {
@@ -353,7 +353,7 @@ def check_parity(results: dict[str, Any]) -> list[str]:
     }
     if spark_patterns != expected:
         problems.append("missing_patterns counts parity")
-    if sum(spark_patterns.values()) != results["rows"]:
+    if sum(spark_patterns.values()) != rows:
         problems.append("missing_patterns row coverage")
 
     return problems
@@ -433,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     payload["environment"] = environment()
     payload["seed"] = args.seed
     payload["null_rate"] = args.null_rate
-    problems = check_parity(payload["results"])
+    problems = check_parity(payload["results"], payload["rows"])
     payload["parity_problems"] = problems
     stop_pyspark_session()
 
