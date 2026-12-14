@@ -44,6 +44,59 @@ def _require_nonempty_strings(values: Sequence[str], name: str) -> None:
         raise TypeError(f"{name} must contain nonempty strings")
 
 
+def _require_aligned_boolean_mask(
+    mask: pd.DataFrame,
+    columns: tuple[str, ...],
+    index: pd.Index,
+    name: str,
+) -> None:
+    """Validate an exactly aligned, fully boolean mask named *name*.
+
+    The mask must carry the schema's column labels and index and every
+    column must have a boolean dtype.
+    """
+    _require_dataframe(mask, name)
+    if tuple(mask.columns) != columns:
+        raise ValueError(f"{name} columns must exactly match columns")
+    if not mask.index.equals(index):
+        raise ValueError(f"{name} index must exactly match index")
+    if not all(pd.api.types.is_bool_dtype(dtype) for dtype in mask.dtypes):
+        raise TypeError(f"{name} must contain only boolean columns")
+
+
+def _require_positive_int(value: Any, name: str) -> None:
+    """Validate a strictly positive non-boolean integer setting."""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+
+
+def _require_integer_seeds(seed_sequence: tuple[int, ...]) -> None:
+    """Validate that every chain seed is a non-boolean integer."""
+    if any(isinstance(seed, bool) or not isinstance(seed, int) for seed in seed_sequence):
+        raise TypeError("seed_sequence must contain integers")
+
+
+def _require_history_traces(
+    histories: tuple[Mapping[str, tuple[float, ...]], ...],
+    columns: tuple[str, ...],
+) -> None:
+    """Validate per-chain history keys and finite numeric traces.
+
+    Every mapping key must name a schema column and every trace must be a
+    tuple of finite, non-boolean numbers.
+    """
+    for history in histories:
+        unknown = set(history) - set(columns)
+        if unknown:
+            raise ValueError(f"histories reference unknown schema columns: {sorted(unknown)}")
+        for trace in history.values():
+            if not isinstance(trace, tuple) or any(
+                isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(float(value)) for value in trace
+            ):
+                raise TypeError("history traces must be tuples of finite numbers")
+
+
 @dataclass(frozen=True)
 class MissingnessSchema:
     """Capture the original DataFrame structure and cells eligible for imputation.
@@ -88,13 +141,9 @@ class MissingnessSchema:
             raise TypeError("index must be a pandas Index")
         if self.index.has_duplicates:
             raise ValueError("index must not have duplicate labels")
-        _require_dataframe(self.original_mask, "original_mask")
-        if tuple(self.original_mask.columns) != self.columns:
-            raise ValueError("original_mask columns must exactly match columns")
-        if not self.original_mask.index.equals(self.index):
-            raise ValueError("original_mask index must exactly match index")
-        if not all(pd.api.types.is_bool_dtype(dtype) for dtype in self.original_mask.dtypes):
-            raise TypeError("original_mask must contain only boolean columns")
+        _require_aligned_boolean_mask(
+            self.original_mask, self.columns, self.index, "original_mask"
+        )
         if self.imputation_mask is None:
             object.__setattr__(
                 self,
@@ -102,15 +151,9 @@ class MissingnessSchema:
                 self.original_mask.copy(deep=True),
             )
             return
-        _require_dataframe(self.imputation_mask, "imputation_mask")
-        if tuple(self.imputation_mask.columns) != self.columns:
-            raise ValueError("imputation_mask columns must exactly match columns")
-        if not self.imputation_mask.index.equals(self.index):
-            raise ValueError("imputation_mask index must exactly match index")
-        if not all(
-            pd.api.types.is_bool_dtype(dtype) for dtype in self.imputation_mask.dtypes
-        ):
-            raise TypeError("imputation_mask must contain only boolean columns")
+        _require_aligned_boolean_mask(
+            self.imputation_mask, self.columns, self.index, "imputation_mask"
+        )
         if self.imputation_mask.isna().to_numpy().any():
             raise ValueError("imputation_mask must not contain missing values")
         if (self.imputation_mask & ~self.original_mask).any(axis=None):
@@ -259,18 +302,12 @@ class ImputationPlan:
             ("n_imputations", self.n_imputations),
             ("max_iter", self.max_iter),
         ):
-            if (
-                isinstance(numeric_value, bool)
-                or not isinstance(numeric_value, int)
-                or numeric_value <= 0
-            ):
-                raise ValueError(f"{numeric_name} must be a positive integer")
+            _require_positive_int(numeric_value, numeric_name)
         if not isinstance(self.seed_sequence, tuple) or len(self.seed_sequence) != self.n_imputations:
             raise ValueError("seed_sequence must be a tuple with one seed per imputation")
         if len(set(self.seed_sequence)) != len(self.seed_sequence):
             raise ValueError("seed_sequence must not contain duplicate seeds")
-        if any(isinstance(seed, bool) or not isinstance(seed, int) for seed in self.seed_sequence):
-            raise TypeError("seed_sequence must contain integers")
+        _require_integer_seeds(self.seed_sequence)
         for metadata_name, metadata_value in (
             ("constraints", self.constraints),
             ("provenance", self.provenance),
@@ -437,16 +474,7 @@ class ImputationResult:
             raise TypeError("data must be MIData")
         if self.histories and len(self.histories) != self.data.n_imputations:
             raise ValueError("histories must be empty or contain one mapping per imputation")
-        for history in self.histories:
-            unknown = set(history) - set(self.data.schema.columns)
-            if unknown:
-                raise ValueError(f"histories reference unknown schema columns: {sorted(unknown)}")
-            for trace in history.values():
-                if not isinstance(trace, tuple) or any(
-                    isinstance(value, bool) or not isinstance(value, (int, float))
-                    or not math.isfinite(float(value)) for value in trace
-                ):
-                    raise TypeError("history traces must be tuples of finite numbers")
+        _require_history_traces(self.histories, self.data.schema.columns)
         if not isinstance(self.warnings, tuple) or any(not isinstance(item, str) for item in self.warnings):
             raise TypeError("warnings must be a tuple of strings")
         if not isinstance(self.validation, Mapping) or any(

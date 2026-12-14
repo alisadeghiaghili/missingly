@@ -121,6 +121,30 @@ _NOT_FITTED_REASON = (
 )
 
 
+def _split_opaque_columns(
+    frame: pd.DataFrame,
+    strategy: str,
+    kinds: dict[Hashable, ColumnKind],
+) -> tuple[dict[Hashable, ColumnKind], list[Hashable]]:
+    """Resolve opaque columns for a model strategy.
+
+    Returns the (possibly re-resolved) column kinds together with the opaque
+    columns set aside for passthrough.  Non-model strategies keep the input
+    kinds and set nothing aside.
+    """
+    if strategy not in _MODEL_STRATEGIES:
+        return kinds, []
+    kinds, legacy = resolve_opaque_targets(
+        frame, strategy, kinds=kinds, deprecated=_LEGACY_ENCODED
+    )
+    opaque = [
+        column
+        for column, kind in kinds.items()
+        if kind in _OPAQUE_REASONS and column not in legacy
+    ]
+    return kinds, opaque
+
+
 class MissinglyImputer(BaseEstimator, TransformerMixin):
     """Sklearn-compatible imputation transformer.
 
@@ -579,17 +603,7 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
         >>> imputer.passthrough_cols_, imputer.model_cols_
         (('t',), ['n'])
         """
-        kinds = classify_frame(X)
-        opaque: List[Hashable] = []
-        if self.strategy in _MODEL_STRATEGIES:
-            kinds, legacy = resolve_opaque_targets(
-                X, self.strategy, kinds=kinds, deprecated=_LEGACY_ENCODED
-            )
-            opaque = [
-                column
-                for column, kind in kinds.items()
-                if kind in _OPAQUE_REASONS and column not in legacy
-            ]
+        kinds, opaque = _split_opaque_columns(X, self.strategy, classify_frame(X))
         self.column_kinds_: Dict[Hashable, ColumnKind] = kinds
         self.passthrough_cols_: Tuple[Hashable, ...] = tuple(opaque)
         self.model_cols_: List[str] = [c for c in X.columns if c not in opaque]
