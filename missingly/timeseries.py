@@ -342,6 +342,41 @@ def vis_miss_over_time(
     return ax
 
 
+def _resolve_ts_method(
+    method: Literal["ffill", "bfill", "linear", "time", "spline"] | None,
+    strategy: Literal["ffill", "bfill", "linear", "time", "spline"] | None,
+) -> Literal["ffill", "bfill", "linear", "time", "spline"]:
+    """Resolve the ``method`` / ``strategy`` argument pair of :func:`impute_ts`."""
+    if method is None:
+        if strategy is None:
+            return "linear"
+        return strategy
+    if strategy is not None and strategy != method:
+        raise ValueError(
+            f"Conflicting values for 'method' ({method!r}) and 'strategy' ({strategy!r}). "
+            "Pass only one."
+        )
+    return method
+
+
+def _fill_column_by_method(
+    series: pd.Series,
+    method: str,
+    spline_order: int,
+    limit: int | None,
+) -> pd.Series:
+    """Apply one time-series interpolation method to a numeric column."""
+    if method == "ffill":
+        return series.ffill(limit=limit)
+    if method == "bfill":
+        return series.bfill(limit=limit)
+    if method == "spline":
+        return series.interpolate(
+            method="spline", order=spline_order, limit=limit
+        )
+    return series.interpolate(method=method, limit=limit)
+
+
 def impute_ts(
     df: pd.DataFrame,
     method: Optional[Literal["ffill", "bfill", "linear", "time", "spline"]] = None,
@@ -353,15 +388,7 @@ def impute_ts(
     missing_values: Optional[List] = None,
 ) -> pd.DataFrame:
     """Time-series-aware imputation."""
-    if method is None and strategy is None:
-        method = "linear"
-    elif method is None:
-        method = strategy
-    elif strategy is not None and strategy != method:
-        raise ValueError(
-            f"Conflicting values for 'method' ({method!r}) and 'strategy' ({strategy!r}). "
-            "Pass only one."
-        )
+    method = _resolve_ts_method(method, strategy)
 
     _require_sorted(df)
     valid_methods = ["bfill", "ffill", "linear", "spline", "time"]
@@ -391,15 +418,6 @@ def impute_ts(
         if not result[col].isnull().any():
             continue
 
-        if method == "ffill":
-            result[col] = result[col].ffill(limit=limit)
-        elif method == "bfill":
-            result[col] = result[col].bfill(limit=limit)
-        elif method == "spline":
-            result[col] = result[col].interpolate(
-                method="spline", order=spline_order, limit=limit
-            )
-        else:
-            result[col] = result[col].interpolate(method=method, limit=limit)
+        result[col] = _fill_column_by_method(result[col], method, spline_order, limit)
 
     return result

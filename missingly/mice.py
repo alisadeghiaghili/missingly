@@ -101,6 +101,49 @@ def _mice_model_failure(
     return fallback
 
 
+def _initialize_missing_with_means(values: np.ndarray) -> None:
+    """Fill missing cells of *values* in place with per-column means.
+
+    Mirrors the sklearn ``IterativeImputer`` initialisation: columns that
+    are entirely missing receive ``0.0``.
+    """
+    for j in range(values.shape[1]):
+        col_missing = np.isnan(values[:, j])
+        if col_missing.any():
+            col_mean = np.nanmean(values[:, j])
+            values[col_missing, j] = col_mean if not np.isnan(col_mean) else 0.0
+
+
+def _target_feature_indices(
+    cols: list,
+    col: str,
+    j: int,
+    predictor_matrix: pd.DataFrame | None,
+) -> list:
+    """Return the feature column indices for the target *col* at index *j*.
+
+    Without a predictor matrix every other column is a feature; with one,
+    the target's row of the matrix selects the features.
+    """
+    if predictor_matrix is None:
+        return [k for k in range(len(cols)) if k != j]
+    return np.flatnonzero(
+        predictor_matrix.loc[col, cols].to_numpy(dtype=bool)
+    ).tolist()
+
+
+def _clip_pred_to_bounds(
+    preds: np.ndarray,
+    bounds: dict[str, tuple[float, float]] | None,
+    col: str,
+) -> np.ndarray:
+    """Clip predictions to the target column's inclusive bounds, if any."""
+    if bounds is not None and col in bounds:
+        lower, upper = bounds[col]
+        preds = np.clip(preds, lower, upper)
+    return preds
+
+
 def _run_mice_with_history(
     df_work: pd.DataFrame,
     missing_mask_df: pd.DataFrame,
@@ -160,11 +203,7 @@ def _run_mice_with_history(
     cols = list(df_work.columns)
     # Initialise missing cells with column means (same as sklearn default)
     X = df_work.values.astype(float).copy()
-    for j in range(X.shape[1]):
-        col_missing = np.isnan(X[:, j])
-        if col_missing.any():
-            col_mean = np.nanmean(X[:, j])
-            X[col_missing, j] = col_mean if not np.isnan(col_mean) else 0.0
+    _initialize_missing_with_means(X)
 
     history: dict[str, list[float]] = {}
 
@@ -176,12 +215,7 @@ def _run_mice_with_history(
             if not orig_missing.any():
                 continue
 
-            if predictor_matrix is None:
-                feature_idx = [k for k in range(len(cols)) if k != j]
-            else:
-                feature_idx = np.flatnonzero(
-                    predictor_matrix.loc[col, cols].to_numpy(dtype=bool)
-                ).tolist()
+            feature_idx = _target_feature_indices(cols, col, j, predictor_matrix)
             X_train = X[~orig_missing][:, feature_idx]
             y_train = X[~orig_missing, j]
             X_pred_rows = X[orig_missing][:, feature_idx]
@@ -207,10 +241,7 @@ def _run_mice_with_history(
                     np.full(orig_missing.sum(), float(np.mean(y_train))),
                 )
 
-            if bounds is not None and col in bounds:
-                lower, upper = bounds[col]
-                preds = np.clip(preds, lower, upper)
-
+            preds = _clip_pred_to_bounds(preds, bounds, col)
             X[orig_missing, j] = preds
             history.setdefault(col, []).append(float(np.mean(preds)))
 

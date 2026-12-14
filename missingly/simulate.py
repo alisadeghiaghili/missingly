@@ -405,6 +405,50 @@ def simulate_mnar(
     )
 
 
+def _validate_mixed_seed(random_state: Any) -> None:
+    """Reject seeds the arithmetic per-step derivation cannot use.
+
+    ``simulate_mixed`` seeds step *i* with ``random_state + i``, so only
+    ``None`` or a non-negative non-boolean integer is acceptable.
+    """
+    if random_state is not None and (
+        isinstance(random_state, bool)
+        or not isinstance(random_state, (int, np.integer))
+        or random_state < 0
+    ):
+        raise _invalid_seed(random_state)
+
+
+def _normalize_mixed_spec(
+    spec: dict,
+    df: pd.DataFrame,
+    drivers: set,
+    dispatch: dict,
+) -> tuple[str, dict]:
+    """Validate one mechanism spec and return ``(mechanism, kwargs)``.
+
+    The ``"mechanism"`` key is consumed; an MCAR step without ``columns``
+    defaults to every column that is not a protected MAR driver.
+    """
+    mtype = spec.pop("mechanism", None)
+    if mtype is None or mtype.lower() not in dispatch:
+        raise ValueError(
+            f"unknown mechanism {mtype!r}. Choose from {sorted(dispatch)}."
+        )
+    required_keys = {
+        "mar": ("target_col", "predictor_col"),
+        "mnar": ("target_col",),
+    }.get(mtype.lower(), ())
+    for key in required_keys:
+        if key not in spec:
+            raise ValueError(
+                f"A {mtype.lower()} step requires a '{key}' key; got spec {spec!r}."
+            )
+    if mtype.lower() == "mcar" and spec.get("columns") is None:
+        spec["columns"] = [c for c in _default_columns(df, None) if c not in drivers]
+    return mtype.lower(), spec
+
+
 def simulate_mixed(
     df: pd.DataFrame,
     mechanisms: List[Dict],
@@ -467,12 +511,7 @@ def simulate_mixed(
             "simulate_mixed expects a complete DataFrame (no existing missing values). "
             "Fill or drop NaNs before calling this function."
         )
-    if random_state is not None and (
-        isinstance(random_state, bool)
-        or not isinstance(random_state, (int, np.integer))
-        or random_state < 0
-    ):
-        raise _invalid_seed(random_state)
+    _validate_mixed_seed(random_state)
 
     _sim_dispatch: dict[str, Callable[..., Any]] = {
         "mcar": _simulate_mcar_raw,
@@ -483,27 +522,11 @@ def simulate_mixed(
     drivers = _protected_drivers(mechanisms)
     result = df.copy()
     for i, spec in enumerate(mechanisms):
-        spec = dict(spec)
-        mtype = spec.pop("mechanism", None)
-        if mtype is None or mtype.lower() not in _sim_dispatch:
-            raise ValueError(
-                f"unknown mechanism {mtype!r}. Choose from {sorted(_sim_dispatch)}."
-            )
-        required_keys = {
-            "mar": ("target_col", "predictor_col"),
-            "mnar": ("target_col",),
-        }.get(mtype.lower(), ())
-        for key in required_keys:
-            if key not in spec:
-                raise ValueError(
-                    f"A {mtype.lower()} step requires a '{key}' key; got spec {spec!r}."
-                )
-        if mtype.lower() == "mcar" and spec.get("columns") is None:
-            spec["columns"] = [
-                c for c in _default_columns(df, None) if c not in drivers
-            ]
+        mtype, spec_kwargs = _normalize_mixed_spec(
+            dict(spec), df, drivers, _sim_dispatch
+        )
         seed = (random_state + i) if random_state is not None else None
-        result = _sim_dispatch[mtype.lower()](result, random_state=seed, **spec)
+        result = _sim_dispatch[mtype](result, random_state=seed, **spec_kwargs)
     return result
 
 

@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -849,6 +849,119 @@ def impute_polyreg(
     return result
 
 
+def _load_ordered_model_backend(requires_ordered_model: bool) -> Any:
+    """Import the optional statsmodels ordinal-model backend.
+
+    Returns the ``OrderedModel`` class when it is required and importable,
+    otherwise ``None``; a missing backend warns once and polr falls back to
+    multinomial logistic regression for all columns.
+    """
+    if not requires_ordered_model:
+        return None
+    try:
+        from statsmodels.miscmodels.ordinal_model import (
+            OrderedModel as _OrderedModel,
+        )
+    except ImportError:
+        warnings.warn(
+            "impute_polr: statsmodels not found. Falling back to multinomial "
+            "logistic regression for all columns. Install statsmodels for proper "
+            "ordinal logistic regression: pip install statsmodels",
+            UserWarning,
+            stacklevel=3,
+        )
+        return None
+    return _OrderedModel
+
+
+def _polr_ordered_fill(
+    result: pd.DataFrame,
+    missing_mask: pd.Series,
+    col: str,
+    x_obs_clean: np.ndarray,
+    x_miss_clean: np.ndarray,
+    y_obs: np.ndarray,
+    categories: list,
+    ordered_model: Any,
+    effective_strict: bool,
+) -> bool:
+    """Fit the statsmodels ordinal model for one column; True on success.
+
+    On a supported estimator failure, raises under ``strict_mode`` and
+    otherwise warns and returns ``False`` so the caller can run the
+    multinomial fallback.
+    """
+    try:
+        # Matching by value (not by hash) also covers datetime64 / Timestamp
+        # labels, whose NumPy and pandas scalars do not hash alike.
+        y_obs_codes: NDArray[np.int64] = np.asarray(
+            pd.Categorical(y_obs, categories=categories).codes, dtype=np.int64
+        )
+        ord_model = ordered_model(y_obs_codes, x_obs_clean, distr="logit")
+        fit_result = ord_model.fit(method="bfgs", disp=False)
+        proba = fit_result.predict(x_miss_clean)
+        if hasattr(proba, "values"):
+            proba = proba.values
+        proba = np.asarray(proba)
+        best_idx = np.argmax(proba, axis=1)
+        y_pred = np.array(categories)[best_idx]
+        _assign_labels(result, missing_mask, col, y_pred)
+    except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
+        if effective_strict:
+            raise ImputationError(
+                column=col, strategy="polr", original=exc
+            ) from exc
+        warnings.warn(
+            f"impute_polr: OrderedModel failed for column {col!r} "
+            f"({type(exc).__name__}: {exc}). "
+            "Falling back to multinomial logistic regression.",
+            UserWarning,
+            stacklevel=3,
+        )
+        return False
+    return True
+
+
+def _polr_multinomial_fill(
+    result: pd.DataFrame,
+    missing_mask: pd.Series,
+    col: str,
+    x_obs_clean: np.ndarray,
+    x_miss_clean: np.ndarray,
+    y_obs: np.ndarray,
+    sklearn_seed: int | None,
+    effective_strict: bool,
+) -> None:
+    """Run the multinomial logistic fallback for one polr column.
+
+    When that model also fails, raises under ``strict_mode`` and otherwise
+    warns and fills the observed mode.
+    """
+    y_fit, y_uniques = _temporal_target_codes(y_obs)
+    model = LogisticRegression(random_state=sklearn_seed, max_iter=1000)
+    try:
+        model.fit(x_obs_clean, y_fit)
+        y_pred = model.predict(x_miss_clean)
+        if y_uniques is not None:
+            y_pred = y_uniques[y_pred]
+        _assign_labels(result, missing_mask, col, y_pred)
+    except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
+        if effective_strict:
+            raise ImputationError(
+                column=col, strategy="polr", original=exc
+            ) from exc
+        fallback = result[col].mode().iloc[0]
+        warnings.warn(
+            f"impute_polr: multinomial fallback also failed for "
+            f"column {col!r} "
+            f"({type(exc).__name__}: {exc}). "
+            f"Using mode={fallback!r}. Set strict_mode=True to raise.",
+            UserWarning,
+            stacklevel=3,
+        )
+        result.loc[missing_mask, col] = fallback
+
+
 def impute_polr(
     df: pd.DataFrame,
     max_iter: int = 10,
@@ -966,22 +1079,7 @@ def impute_polr(
         mask.any() and len(df_norm.columns) > 1
         for mask in missing_masks.values()
     )
-    _HAS_STATSMODELS = False
-    if requires_ordered_model:
-        try:
-            from statsmodels.miscmodels.ordinal_model import (
-                OrderedModel as _OrderedModel,
-            )
-
-            _HAS_STATSMODELS = True
-        except ImportError:
-            warnings.warn(
-                "impute_polr: statsmodels not found. Falling back to multinomial "
-                "logistic regression for all columns. Install statsmodels for proper "
-                "ordinal logistic regression: pip install statsmodels",
-                UserWarning,
-                stacklevel=2,
-            )
+    ordered_model_cls = _load_ordered_model_backend(requires_ordered_model)
 
     for _ in range(max_iter):
         for col in cat_cols:
@@ -1004,60 +1102,16 @@ def impute_polr(
             categories = _ordinal_target_categories(df_norm[col])
 
             imputed_ok = False
-            if _HAS_STATSMODELS:
-                try:
-                    # Matching by value (not by hash) also covers datetime64 / Timestamp
-                    # labels, whose NumPy and pandas scalars do not hash alike.
-                    y_obs_codes: NDArray[np.int64] = np.asarray(
-                        pd.Categorical(y_obs, categories=categories).codes, dtype=np.int64
-                    )
-                    ord_model = _OrderedModel(y_obs_codes, X_obs_clean, distr="logit")
-                    fit_result = ord_model.fit(method="bfgs", disp=False)
-                    proba = fit_result.predict(X_miss_clean)
-                    if hasattr(proba, "values"):
-                        proba = proba.values
-                    proba = np.asarray(proba)
-                    best_idx = np.argmax(proba, axis=1)
-                    y_pred = np.array(categories)[best_idx]
-                    _assign_labels(result, missing_mask, col, y_pred)
-                    imputed_ok = True
-                except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
-                    if effective_strict:
-                        raise ImputationError(
-                            column=col, strategy="polr", original=exc
-                        ) from exc
-                    warnings.warn(
-                        f"impute_polr: OrderedModel failed for column {col!r} "
-                        f"({type(exc).__name__}: {exc}). "
-                        "Falling back to multinomial logistic regression.",
-                        UserWarning,
-                        stacklevel=2,
-                    )
-
+            if ordered_model_cls is not None:
+                imputed_ok = _polr_ordered_fill(
+                    result, missing_mask, col, X_obs_clean, X_miss_clean,
+                    y_obs, categories, ordered_model_cls, effective_strict,
+                )
             if not imputed_ok:
-                y_fit, y_uniques = _temporal_target_codes(y_obs)
-                model = LogisticRegression(random_state=sklearn_seed, max_iter=1000)
-                try:
-                    model.fit(X_obs_clean, y_fit)
-                    y_pred = model.predict(X_miss_clean)
-                    if y_uniques is not None:
-                        y_pred = y_uniques[y_pred]
-                    _assign_labels(result, missing_mask, col, y_pred)
-                except (ValueError, np.linalg.LinAlgError, NotFittedError) as exc:
-                    if effective_strict:
-                        raise ImputationError(
-                            column=col, strategy="polr", original=exc
-                        ) from exc
-                    fallback = result[col].mode().iloc[0]
-                    warnings.warn(
-                        f"impute_polr: multinomial fallback also failed for "
-                        f"column {col!r} "
-                        f"({type(exc).__name__}: {exc}). "
-                        f"Using mode={fallback!r}. Set strict_mode=True to raise.",
-                        UserWarning,
-                        stacklevel=2,
-                    )
-                    result.loc[missing_mask, col] = fallback
+                _polr_multinomial_fill(
+                    result, missing_mask, col, X_obs_clean, X_miss_clean,
+                    y_obs, sklearn_seed, effective_strict,
+                )
 
     return result
 
