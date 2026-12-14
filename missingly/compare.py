@@ -54,6 +54,111 @@ def _method_name(method) -> str:
     return repr(method)
 
 
+def _mask_columns(
+    df_clean: pd.DataFrame,
+    cols: list,
+    mask_frac: float,
+    random_state: int,
+) -> tuple[pd.DataFrame, dict]:
+    """Copy *df_clean* with *mask_frac* of rows masked in every listed column.
+
+    Returns the masked copy together with the per-column row positions.
+    Positions are sampled, not index labels: with a duplicated index a
+    label-based ``.loc`` mask would blank every row sharing a sampled
+    label, over-masking and misaligning the truth vector (W-09).
+    """
+    rng = np.random.default_rng(seed=random_state)
+    masks: dict = {}
+    df_missing = df_clean.copy()
+    for col in cols:
+        n_mask = max(1, int(len(df_clean) * mask_frac))
+        masks[col] = rng.choice(len(df_clean), size=n_mask, replace=False)
+        df_missing.iloc[masks[col], df_missing.columns.get_loc(col)] = np.nan
+    return df_missing, masks
+
+
+def _score_method(
+    df_clean: pd.DataFrame,
+    df_imputed: pd.DataFrame,
+    numeric_cols: list,
+    cat_cols: list,
+    masks: dict,
+) -> dict:
+    """Measure reconstruction RMSE (numeric) and accuracy (categorical)."""
+    row: dict = {}
+
+    if numeric_cols:
+        rmse_vals = []
+        for col in numeric_cols:
+            pos = masks[col]
+            true_vals = df_clean[col].iloc[pos].values.astype(float)
+            pred_vals = df_imputed[col].iloc[pos].values.astype(float)
+            rmse_vals.append(
+                np.sqrt(mean_squared_error(true_vals, pred_vals))
+            )
+        row["RMSE"] = float(np.mean(rmse_vals))
+
+    if cat_cols:
+        acc_vals = []
+        for col in cat_cols:
+            pos = masks[col]
+            true_vals = df_clean[col].iloc[pos].values
+            pred_vals = df_imputed[col].iloc[pos].values
+            acc_vals.append(accuracy_score(true_vals, pred_vals))
+        row["Accuracy"] = float(np.mean(acc_vals))
+
+    return row
+
+
+def _finalise_scored(
+    result_df: pd.DataFrame,
+    numeric_cols: list,
+    cat_cols: list,
+) -> pd.DataFrame:
+    """Sort the comparison table by its final metric.
+
+    Mixed numeric/categorical tables get the normalised composite
+    ``Score`` (lower is better); single-type tables sort by ``RMSE`` or
+    ``Accuracy``.  Failed rows keep NaN and sort last.
+    """
+    if numeric_cols and cat_cols:
+        rmse_col = result_df["RMSE"]
+        acc_col = result_df["Accuracy"]
+        valid = rmse_col.notna() & acc_col.notna()
+        rmse_valid = rmse_col[valid]
+
+        # Always initialise norm_rmse with a safe default (NaN for failed
+        # rows, 0.0 when normalisation is impossible) so the variable is
+        # guaranteed to exist regardless of which branch executes.
+        norm_rmse = pd.Series(np.nan, index=result_df.index, dtype=float)
+
+        if len(rmse_valid) == 0:
+            # All methods failed — keep Score as NaN so they sort last.
+            result_df["Score"] = np.nan
+            return result_df.sort_values(by="Score", na_position="last")
+
+        if rmse_valid.max() > rmse_valid.min():
+            # Standard min-max normalisation, applied only to the full column
+            # so failed rows (NaN) stay NaN rather than getting a bogus 0.5.
+            norm_rmse = (rmse_col - rmse_valid.min()) / (
+                rmse_valid.max() - rmse_valid.min()
+            )
+        else:
+            # All successful methods produced identical RMSE — treat as 0.
+            norm_rmse.loc[valid] = 0.0
+
+        # For successful rows: composite score in [0, 1] (lower is better).
+        # Failed rows keep NaN and are pushed to the bottom by na_position.
+        result_df["Score"] = (norm_rmse + (1.0 - acc_col)) / 2.0
+        return result_df.sort_values(by="Score", na_position="last")
+    elif numeric_cols:
+        return result_df.sort_values(by="RMSE", na_position="last")
+    else:
+        return result_df.sort_values(
+            by="Accuracy", ascending=False, na_position="last"
+        )
+
+
 def compare_imputations(
     df: pd.DataFrame,
     methods: Optional[List] = None,
@@ -150,19 +255,9 @@ def compare_imputations(
     if not numeric_cols and not cat_cols:
         raise ValueError("DataFrame has no columns to evaluate.")
 
-    rng = np.random.default_rng(seed=random_state)
-
-    masks: dict = {}
-    for col in numeric_cols + cat_cols:
-        n_mask = max(1, int(len(df_clean) * mask_frac))
-        # Sample row *positions*, not index labels: with a duplicated index a
-        # label-based .loc mask would blank every row sharing a sampled label,
-        # over-masking and misaligning the truth vector (W-09).
-        masks[col] = rng.choice(len(df_clean), size=n_mask, replace=False)
-
-    df_missing = df_clean.copy()
-    for col, pos in masks.items():
-        df_missing.iloc[pos, df_missing.columns.get_loc(col)] = np.nan
+    df_missing, masks = _mask_columns(
+        df_clean, numeric_cols + cat_cols, mask_frac, random_state
+    )
 
     results: dict = {}
     errors: dict = {}
@@ -182,71 +277,16 @@ def compare_imputations(
             results[name] = row
             continue
 
-        row = {}
-
-        if numeric_cols:
-            rmse_vals = []
-            for col in numeric_cols:
-                pos = masks[col]
-                true_vals = df_clean[col].iloc[pos].values.astype(float)
-                pred_vals = df_imputed[col].iloc[pos].values.astype(float)
-                rmse_vals.append(
-                    np.sqrt(mean_squared_error(true_vals, pred_vals))
-                )
-            row["RMSE"] = float(np.mean(rmse_vals))
-
-        if cat_cols:
-            acc_vals = []
-            for col in cat_cols:
-                pos = masks[col]
-                true_vals = df_clean[col].iloc[pos].values
-                pred_vals = df_imputed[col].iloc[pos].values
-                acc_vals.append(accuracy_score(true_vals, pred_vals))
-            row["Accuracy"] = float(np.mean(acc_vals))
-
-        results[name] = row
+        results[name] = _score_method(
+            df_clean, df_imputed, numeric_cols, cat_cols, masks
+        )
 
     result_df = pd.DataFrame.from_dict(results, orient="index")
 
     if errors:
         result_df["Error"] = pd.Series(errors)
 
-    if numeric_cols and cat_cols:
-        rmse_col = result_df["RMSE"]
-        acc_col = result_df["Accuracy"]
-        valid = rmse_col.notna() & acc_col.notna()
-        rmse_valid = rmse_col[valid]
-
-        # Always initialise norm_rmse with a safe default (NaN for failed
-        # rows, 0.0 when normalisation is impossible) so the variable is
-        # guaranteed to exist regardless of which branch executes.
-        norm_rmse = pd.Series(np.nan, index=result_df.index, dtype=float)
-
-        if len(rmse_valid) == 0:
-            # All methods failed — keep Score as NaN so they sort last.
-            result_df["Score"] = np.nan
-            return result_df.sort_values(by="Score", na_position="last")
-
-        if rmse_valid.max() > rmse_valid.min():
-            # Standard min-max normalisation, applied only to the full column
-            # so failed rows (NaN) stay NaN rather than getting a bogus 0.5.
-            norm_rmse = (rmse_col - rmse_valid.min()) / (
-                rmse_valid.max() - rmse_valid.min()
-            )
-        else:
-            # All successful methods produced identical RMSE — treat as 0.
-            norm_rmse.loc[valid] = 0.0
-
-        # For successful rows: composite score in [0, 1] (lower is better).
-        # Failed rows keep NaN and are pushed to the bottom by na_position.
-        result_df["Score"] = (norm_rmse + (1.0 - acc_col)) / 2.0
-        return result_df.sort_values(by="Score", na_position="last")
-    elif numeric_cols:
-        return result_df.sort_values(by="RMSE", na_position="last")
-    else:
-        return result_df.sort_values(
-            by="Accuracy", ascending=False, na_position="last"
-        )
+    return _finalise_scored(result_df, numeric_cols, cat_cols)
 
 
 def cv_compare_imputations(

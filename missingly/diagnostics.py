@@ -555,6 +555,70 @@ def _missing_pattern_codes(r: np.ndarray, d: int) -> np.ndarray:
     return r.dot(powers_of_2) + 1
 
 
+def _validate_mcar_arguments(
+    frame: pd.DataFrame, max_iter: int, tol: float, ridge: float
+) -> None:
+    """Validate the shape and numeric arguments of :func:`mcar_test`."""
+    if frame.shape[1] < 2:
+        raise ValueError("mcar_test requires at least two numeric columns.")
+    if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in frame.dtypes):
+        raise ValueError("mcar_test requires numeric columns; encode categoricals explicitly.")
+    if max_iter < 1:
+        raise ValueError("max_iter must be at least 1.")
+    if tol <= 0:
+        raise ValueError("tol must be positive.")
+    if ridge < 0:
+        raise ValueError("ridge must be non-negative.")
+
+
+def _validated_mcar_data(frame: pd.DataFrame) -> np.ndarray:
+    """Convert *frame* to a float array and validate its observed values.
+
+    Rejects infinite values, entirely-missing columns, and frames with at
+    most as many informative rows as numeric columns.
+    """
+    data_np = frame.to_numpy(dtype=float)
+    if np.isinf(data_np).any():
+        raise ValueError("mcar_test does not accept infinite observed values.")
+    d = data_np.shape[1]
+    if np.isnan(data_np).all(axis=0).any():
+        raise ValueError("mcar_test cannot estimate a column that is entirely missing.")
+    if (~np.isnan(data_np).all(axis=1)).sum() <= d:
+        raise ValueError(
+            "mcar_test requires more informative rows than numeric columns."
+        )
+    return data_np
+
+
+def _mcar_chi_square(
+    datasets: dict,
+    mu_hat: np.ndarray,
+    sigma_hat: np.ndarray,
+    n_mis_pat: int,
+    ridge: float,
+) -> float:
+    """Accumulate Little's chi-square statistic across the missing patterns."""
+    d2 = 0.0
+    for pat_id in range(1, n_mis_pat + 1):
+        subset = datasets[pat_id]
+        n_pat = subset.shape[0]
+        obs_cols = np.where(subset.isna().sum(axis=0) == 0)[0]
+        if len(obs_cols) == 0:
+            continue
+        mean_diff = subset.mean(axis=0).values[obs_cols] - mu_hat[obs_cols]
+        Sigma_obs = sigma_hat[np.ix_(obs_cols, obs_cols)]
+        if ridge:
+            Sigma_obs = Sigma_obs + np.eye(len(obs_cols)) * ridge
+        try:
+            d2 += n_pat * (mean_diff @ solve(Sigma_obs, mean_diff))
+        except LinAlgError as error:
+            raise ValueError(
+                "mcar_test could not invert a pattern covariance block; "
+                "remove collinear columns or use a positive ridge."
+            ) from error
+    return d2
+
+
 def mcar_test(
     X: pd.DataFrame,
     max_iter: int = 500,
@@ -631,27 +695,9 @@ def mcar_test(
             "All values are present — MCAR test is not applicable."
         )
 
-    if X.shape[1] < 2:
-        raise ValueError("mcar_test requires at least two numeric columns.")
-    if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in X.dtypes):
-        raise ValueError("mcar_test requires numeric columns; encode categoricals explicitly.")
-    if max_iter < 1:
-        raise ValueError("max_iter must be at least 1.")
-    if tol <= 0:
-        raise ValueError("tol must be positive.")
-    if ridge < 0:
-        raise ValueError("ridge must be non-negative.")
-
-    data_np = X.to_numpy(dtype=float)
-    if np.isinf(data_np).any():
-        raise ValueError("mcar_test does not accept infinite observed values.")
+    _validate_mcar_arguments(X, max_iter, tol, ridge)
+    data_np = _validated_mcar_data(X)
     n, d = data_np.shape
-    if np.isnan(data_np).all(axis=0).any():
-        raise ValueError("mcar_test cannot estimate a column that is entirely missing.")
-    if (~np.isnan(data_np).all(axis=1)).sum() <= d:
-        raise ValueError(
-            "mcar_test requires more informative rows than numeric columns."
-        )
 
     r = np.isnan(data_np).astype(int)
     nmis = r.sum(axis=0)
@@ -680,24 +726,7 @@ def mcar_test(
         for p in range(1, n_mis_pat + 1)
     ) - d
 
-    d2 = 0.0
-    for pat_id in range(1, n_mis_pat + 1):
-        subset = datasets[pat_id]
-        n_pat = subset.shape[0]
-        obs_cols = np.where(subset.isna().sum(axis=0) == 0)[0]
-        if len(obs_cols) == 0:
-            continue
-        mean_diff = subset.mean(axis=0).values[obs_cols] - mu_hat[obs_cols]
-        Sigma_obs = Sigma_hat[np.ix_(obs_cols, obs_cols)]
-        if ridge:
-            Sigma_obs = Sigma_obs + np.eye(len(obs_cols)) * ridge
-        try:
-            d2 += n_pat * (mean_diff @ solve(Sigma_obs, mean_diff))
-        except LinAlgError as error:
-            raise ValueError(
-                "mcar_test could not invert a pattern covariance block; "
-                "remove collinear columns or use a positive ridge."
-            ) from error
+    d2 = _mcar_chi_square(datasets, mu_hat, Sigma_hat, n_mis_pat, ridge)
 
     p_val = np.nan if df_val <= 0 else float(1 - chi2.cdf(d2, df_val))
     amount_missing = pd.DataFrame(
