@@ -36,6 +36,8 @@
 <li>تحلیل شکاف (gap) و جایگزینی آگاه از سری‌زمانی.</li>
 </ul>
 
+<p dir="rtl" align="right"><strong>نسخهٔ پایتون پشتیبانی‌شده:</strong> ۳.۹ و بالاتر.</p>
+
 <p dir="rtl" align="right">این کتابخانه را <a href="https://zil.ink/thedatascientist">سید علی صادقی عقیلی</a> توسعه و نگهداری می‌کند.</p>
 
 ---
@@ -246,7 +248,7 @@ result = mi.impute_knn(df_mixed, n_neighbors=3, metric="mixed")
 </blockquote>
 
 <p dir="rtl" align="right">
-<code>metric="mixed"</code> توسط <code>MissinglyImputer</code> رد می‌شود، چون پیاده‌سازی فعلی Gower فاصله‌ها را در کل frame ارائه‌شده محاسبه می‌کند و بنابراین قراردادِ استقراییِ امنی برای اهداکننده‌های (donor) train/test ندارد. از تابع مستقل فقط برای کاوشِ <bdi dir="ltr">transductive</bdi><sup id="fnref-transductive"><a href="#fn-transductive">۷</a></sup> استفاده کنید؛ در داخل یک pipeline sklearn از حالتِ مبدلِ اقلیدسیِ پیش‌فرض استفاده کنید:
+<code>MissinglyImputer</code> گزینهٔ <code>metric="mixed"</code> را رد می‌کند، چون پیاده‌سازی فعلی Gower فاصله‌ها را در کل frame ارائه‌شده محاسبه می‌کند و بنابراین قراردادِ استقراییِ امنی برای اهداکننده‌های (donor) train/test ندارد. از تابع مستقل فقط برای کاوشِ <bdi dir="ltr">transductive</bdi><sup id="fnref-transductive"><a href="#fn-transductive">۷</a></sup> استفاده کنید؛ در داخل یک pipeline sklearn از حالتِ مبدلِ اقلیدسیِ پیش‌فرض استفاده کنید:
 </p>
 
 ```python

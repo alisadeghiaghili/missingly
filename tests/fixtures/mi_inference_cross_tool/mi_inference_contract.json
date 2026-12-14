@@ -3,7 +3,7 @@
   "reference_tool": "R mice",
   "reference_tool_version": "PENDING-CI",
   "seed": 20260811,
-  "dataset_sha256": "b7e5e75d196a6f75a0e28fa003fa4cd7ce66df99c64cb911feb48b99c4b15fce",
+  "dataset_sha256": "a179a761e3fe1d7bfaae2282ecd1db6f775c2dbd0c4bb51b6ea86de9ea502cc9",
   "family": "linear",
   "estimand": "Pooled OLS slope of y on x across m imputations (Rubin pooling, Barnard-Rubin df)",
   "note": "reference_tool_version and the tolerances below are PROVISIONAL. The reference tool (R mice/mitml) is not available in the local environment, so the reference artifact is generated in CI, where the pinned reference version and reviewed tolerances must be recorded. Until CI executes the comparison, cross-tool parity is PENDING and no parity or superiority claim is made.",

@@ -140,8 +140,10 @@ def test_predictor_matrix_validation():
     """Squares, diagonals and value domains follow the impute_mice contract."""
     df = _mixed_frame(n=60, seed=8)
     cols = list(df.columns)
-    matrix = pd.DataFrame(False, index=cols, columns=cols)
-    np.fill_diagonal(matrix.values, True)
+    # np.eye builds the diagonal-True matrix directly; np.fill_diagonal on
+    # ``matrix.values`` breaks on stacks where .values is read-only (pandas 3.x
+    # copy-on-write), and the in-place write is not needed anyway.
+    matrix = pd.DataFrame(np.eye(len(cols), dtype=bool), index=cols, columns=cols)
     with pytest.raises(ValueError, match="diagonal"):
         impute_fcs(df, max_iter=2, predictor_matrix=matrix)
     matrix = pd.DataFrame(0.5, index=cols, columns=cols)
@@ -601,8 +603,9 @@ def test_combined_controls_smoke():
     """All execution controls together still fill and preserve the frame."""
     df = _mixed_frame(n=100, seed=31)
     cols = list(df.columns)
-    matrix = pd.DataFrame(True, index=cols, columns=cols)
-    np.fill_diagonal(matrix.values, False)
+    # All-columns-except-self predictor matrix; built from ~np.eye directly so
+    # no in-place write touches a possibly read-only .values array.
+    matrix = pd.DataFrame(~np.eye(len(cols), dtype=bool), index=cols, columns=cols)
     where = df.isna().copy()
     where.loc[where["x"], "x"] = False
     result = impute_fcs(

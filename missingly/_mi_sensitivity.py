@@ -333,7 +333,9 @@ def delta_adjust_frame(
     mask = _row_mask(frame, rows)
     observed = frame[column].notna().to_numpy() & mask
     adjusted = frame.copy()
-    values = adjusted[column].to_numpy(dtype=float)
+    # .copy() guarantees a writable array: newer pandas/numpy may hand back a
+    # read-only view from to_numpy(), and the shift below writes in place.
+    values = adjusted[column].to_numpy(dtype=float).copy()
     factor = float(delta)
     if multiplicative:
         values[observed] = values[observed] * factor
@@ -634,7 +636,7 @@ def apply_pattern_offsets(
     _require_numeric_column(frame, column)
     patterns = compute_missingness_patterns(frame)
     adjusted = frame.copy()
-    values = adjusted[column].to_numpy(dtype=float)
+    values = adjusted[column].to_numpy(dtype=float).copy()
     for i in range(len(patterns)):
         offset = float(pattern_offsets.get(patterns[i], 0.0))
         if offset != 0.0 and not pd.isna(values[i]):

@@ -29,8 +29,9 @@ through ``methods``:
 ``multinomial``
     Unordered categorical targets with three or more observed levels.
     ``statsmodels`` ``MNLogit`` (reference-category multinomial logit MLE);
-    fallback ``sklearn`` ``LogisticRegression(multi_class="multinomial",
-    C=1e4)`` — a weakly penalised multinomial logit, effectively the MLE.
+    fallback ``sklearn`` ``LogisticRegression(C=1e4)`` — a weakly penalised
+    multinomial logit (the default multiclass loss for the ``lbfgs`` solver),
+    effectively the MLE.
     Imputed cells are draws from the fitted category probabilities.
     Method id ``"multinomial"``.
 ``ordered``
@@ -426,9 +427,7 @@ def _multinomial_proba(
             return np.asarray(fitted.predict(design_miss), dtype=np.float64)
     except _MODEL_FAILURES:
         pass
-    fallback = LogisticRegression(
-        multi_class="multinomial", C=_FALLBACK_MULTINOMIAL_C, max_iter=1000
-    )
+    fallback = LogisticRegression(C=_FALLBACK_MULTINOMIAL_C, max_iter=1000)
     fallback.fit(x_obs, codes)
     proba = np.asarray(fallback.predict_proba(x_miss), dtype=np.float64)
     # Reorder predict_proba columns (sklearn class order) into code order 0..k-1.

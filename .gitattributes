@@ -11,6 +11,13 @@
 *.svg binary
 *.ttf binary
 
+# Cross-tool fixture CSVs are hash-pinned by their digest contracts, so they
+# must check out byte-identical on every platform. -text disables EOL
+# conversion (the blobs are LF), preventing a Windows core.autocrlf=true
+# checkout from rewriting CRLF and breaking the recorded sha256.
+tests/fixtures/fcs_r_cross_tool/fcs_cross_tool.csv -text
+tests/fixtures/mi_inference_cross_tool/mi_inference_fixture.csv -text
+
 # Windows command files require CRLF for cmd.exe compatibility.
 *.bat text eol=crlf
 *.cmd text eol=crlf

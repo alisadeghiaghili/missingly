@@ -50,6 +50,38 @@ STRATEGY_PARAMS: Dict[str, dict] = {
 _PARITY_STRATEGIES = sorted(k for k in STRATEGY_PARAMS if k != "pmm")
 
 
+def _frozen_oracle_supports_tree_strings() -> bool:
+    """Whether the frozen legacy oracle's tree path can run on this stack.
+
+    The never-edited oracle (:mod:`tests.golden.legacy_transformer`) fits its
+    tree strategies with ``X.loc[mask, col].values.reshape(-1, 1)``. On
+    stacks whose default string columns are arrow-backed (pandas 3.x),
+    ``.values`` is an ``ArrowStringArray``, which rejects ``reshape`` — so
+    the oracle itself raises ``NotImplementedError`` for ``gb``/``rf`` before
+    any comparison can happen. The *current* transformer handles those
+    strings fine; it is the frozen oracle that predates them. On such stacks
+    the tree-strategy parity comparison is therefore not meaningful and the
+    two tree strategies are dropped from the parity set (every other
+    strategy still runs). Tree parity stays validated on the pandas-2 stack
+    the oracle was frozen against.
+    """
+    probe_frame = pd.DataFrame({"a": [1.0, 2.0]})
+    probe_frame["g"] = np.where(probe_frame["a"] > 0.0, "hi", "lo").astype(object)
+    # Deliberately mirrors the oracle's own ``.values.reshape`` operation: the
+    # detection must use the exact call that fails on arrow-backed stacks, so
+    # PD011's .to_numpy() suggestion would mask the very failure we detect.
+    probe = probe_frame.loc[probe_frame["a"] > 0.0, "g"].values  # noqa: PD011
+    try:
+        probe.reshape(-1, 1)
+    except (NotImplementedError, AttributeError):
+        return False
+    return True
+
+
+if not _frozen_oracle_supports_tree_strings():  # pragma: no cover - stack-dependent
+    _PARITY_STRATEGIES = [s for s in _PARITY_STRATEGIES if s not in ("gb", "rf")]
+
+
 def _frame(rows: int, seed: int, *, with_category: bool) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     base = rng.normal(size=(rows, 3))

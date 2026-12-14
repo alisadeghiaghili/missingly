@@ -63,6 +63,11 @@ from missingly.visualisation import _base, _fonts
 
 REFERENCE_DIR = Path(__file__).resolve().parent / "reference" / "rtl"
 REGEN_ENV_VAR = "MISSLINGLY_REGEN_RTL_REFS"
+#: The committed pixel references are recorded on one reference machine;
+#: FreeType rasterization (hinting/antialiasing) differs across platforms, so
+#: the pixel comparison is opt-in. Set this to 1 on a matching reference stack
+#: to run it; the structural layer runs everywhere regardless.
+PIXEL_CHECK_ENV_VAR = "MISSLINGLY_RTL_PIXEL_CHECK"
 
 #: Mean absolute channel difference (0-255 scale) tolerated between a fresh
 #: render and the committed reference PNG.  Identical font/matplotlib/FreeType
@@ -600,6 +605,14 @@ class TestPixelRegression:
             REFERENCE_DIR.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(out, reference)
             pytest.skip(f"re-recorded reference {reference.name}")
+        if os.environ.get(PIXEL_CHECK_ENV_VAR, "") != "1":
+            pytest.skip(
+                "pixel references are pinned to the reference machine "
+                "(recorded on Windows); FreeType rasterization differs across "
+                "platforms, so the pixel comparison is opt-in via "
+                f"{PIXEL_CHECK_ENV_VAR}=1 — the structural assertions above "
+                "ran everywhere, including headless CI"
+            )
         if not reference.exists():
             pytest.fail(
                 f"missing reference image {reference}; render once with "
