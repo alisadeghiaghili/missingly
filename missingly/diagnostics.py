@@ -111,12 +111,20 @@ def n_miss(
     Parameters
     ----------
     df : pd.DataFrame
+        DataFrame to inspect.
     missing_values : list, optional
         Sentinel values treated as missing in addition to NaN.
 
     Returns
     -------
     int
+        Total number of missing cells across all columns.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> n_miss(pd.DataFrame({"a": [1.0, None], "b": [None, None]}))
+    3
     """
     validate_dataframe(df, allow_empty=True)
     if missing_values is None:
@@ -133,11 +141,20 @@ def n_complete(
     Parameters
     ----------
     df : pd.DataFrame
+        DataFrame to inspect.
     missing_values : list, optional
+        Sentinel values treated as missing in addition to NaN.
 
     Returns
     -------
     int
+        Total number of observed cells across all columns.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> n_complete(pd.DataFrame({"a": [1.0, None], "b": [None, None]}))
+    1
     """
     validate_dataframe(df, allow_empty=True)
     return df.size - n_miss(df, missing_values)
@@ -152,11 +169,20 @@ def pct_miss(
     Parameters
     ----------
     df : pd.DataFrame
+        DataFrame to inspect.
     missing_values : list, optional
+        Sentinel values treated as missing in addition to NaN.
 
     Returns
     -------
     float
+        Share of missing cells expressed as a percentage.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> pct_miss(pd.DataFrame({"a": [1.0, None], "b": [None, None]}))
+    75.0
     """
     validate_dataframe(df, allow_empty=True)
     return (n_miss(df, missing_values) / df.size) * 100 if df.size > 0 else 0.0
@@ -171,11 +197,20 @@ def pct_complete(
     Parameters
     ----------
     df : pd.DataFrame
+        DataFrame to inspect.
     missing_values : list, optional
+        Sentinel values treated as missing in addition to NaN.
 
     Returns
     -------
     float
+        Share of observed cells expressed as a percentage.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> pct_complete(pd.DataFrame({"a": [1.0, None], "b": [None, None]}))
+    25.0
     """
     validate_dataframe(df, allow_empty=True)
     return (n_complete(df, missing_values) / df.size) * 100 if df.size > 0 else 0.0
@@ -666,14 +701,6 @@ def mcar_test(
     RuntimeError
         If observed-data EM does not converge within ``max_iter``.
 
-    Examples
-    --------
-    >>> import numpy as np
-    >>> import pandas as pd
-    >>> frame = pd.DataFrame({"x": [1.0, 2.0, np.nan, 4.0], "y": [1.0, np.nan, 3.0, 4.0]})
-    >>> "p_value" in mcar_test(frame)
-    True
-
     Notes
     -----
     This is not a general test for MAR versus MNAR, and non-rejection is not a
@@ -684,6 +711,14 @@ def mcar_test(
     Little, R. J. A. (1988). A test of missing completely at random for
     multivariate data with missing values. *Journal of the American Statistical
     Association*, 83(404), 1198-1202. https://doi.org/10.1080/01621459.1988.10478722
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> frame = pd.DataFrame({"x": [1.0, 2.0, np.nan, 4.0], "y": [1.0, np.nan, 3.0, 4.0]})
+    >>> "p_value" in mcar_test(frame)
+    True
     """
     validate_dataframe(X, param="X")
     if missing_values is not None:
@@ -817,6 +852,12 @@ def missingness_association_test(
         If logistic fitting fails with a recoverable ``ValueError`` for a
         feature. That feature is omitted from the result.
 
+    Notes
+    -----
+    The likelihood-ratio reference distribution is an approximation and this screen is
+    not a replacement for a pre-specified missing-data model. Treat p-values as
+    exploratory, especially when screening many features.
+
     Examples
     --------
     >>> import numpy as np
@@ -824,12 +865,6 @@ def missingness_association_test(
     >>> frame = pd.DataFrame({"age": [20.0, np.nan, 40.0], "group": [0, 1, 1]})
     >>> list(missingness_association_test(frame, [0, 1, 1]).columns)
     ['feature', 'lrt_statistic', 'p_value', 'n_obs']
-
-    Notes
-    -----
-    The likelihood-ratio reference distribution is an approximation and this screen is
-    not a replacement for a pre-specified missing-data model. Treat p-values as
-    exploratory, especially when screening many features.
     """
     validate_dataframe(X, param="X")
     if not X.columns.is_unique:
@@ -924,6 +959,11 @@ def mar_mnar_test(
     list of tuple
         Legacy ``(feature, lrt_statistic, p_value)`` tuples.
 
+    Warnings
+    --------
+    FutureWarning
+        The name is deprecated because observed data cannot identify MAR versus MNAR.
+
     Examples
     --------
     >>> import numpy as np
@@ -931,11 +971,6 @@ def mar_mnar_test(
     >>> result = mar_mnar_test(pd.DataFrame({"x": [1.0, np.nan, 3.0]}), [0, 1, 1])
     >>> [feature for feature, _, _ in result]
     ['x']
-
-    Warnings
-    --------
-    FutureWarning
-        The name is deprecated because observed data cannot identify MAR versus MNAR.
     """
     warnings.warn(
         "mar_mnar_test cannot identify MAR versus MNAR from observed data and is "
@@ -996,6 +1031,13 @@ def diagnose_missing(
     ValueError
         If *df* is empty.
 
+    Notes
+    -----
+    A non-rejection of MCAR is not proof of MCAR. Nullity correlation describes joint
+    observedness patterns; it does not identify MAR or MNAR. Choose the imputation and
+    analysis model from substantive knowledge, then assess sensitivity to defensible
+    missing-data assumptions.
+
     Examples
     --------
     >>> import pandas as pd, numpy as np
@@ -1006,13 +1048,6 @@ def diagnose_missing(
     >>> result = diagnose_missing(df)
     >>> result['mcar_evidence'] in ('MCAR_not_rejected', 'MCAR_rejected', 'insufficient_data')
     True
-
-    Notes
-    -----
-    A non-rejection of MCAR is not proof of MCAR. Nullity correlation describes joint
-    observedness patterns; it does not identify MAR or MNAR. Choose the imputation and
-    analysis model from substantive knowledge, then assess sensitivity to defensible
-    missing-data assumptions.
     """
     validate_dataframe(df, param="df")
     if missing_values is not None:
@@ -1262,6 +1297,17 @@ def mice_convergence(
     ValueError
         If fewer than 2 histories are provided.
 
+    Notes
+    -----
+    R-hat is computed using per-iteration means of imputed values across
+    chains, analogous to the trace-plot diagnostic in R's ``mice`` package
+    (van Buuren & Groothuis-Oudshoorn, 2011, J. Stat. Software 45(3)).
+    The Gelman-Rubin statistic compares within-chain to between-chain
+    variance (Gelman & Rubin, 1992, Statistical Science 7(4), 457-472).
+    It is a diagnostic, not proof that the imputation model or missing-data
+    assumptions are valid. Identical chain histories are reported as
+    non-converged because they contain no observed between-chain stochasticity.
+
     Examples
     --------
     >>> import pandas as pd, numpy as np
@@ -1275,17 +1321,6 @@ def mice_convergence(
     True
     >>> result["n_chains"]
     3
-
-    Notes
-    -----
-    R-hat is computed using per-iteration means of imputed values across
-    chains, analogous to the trace-plot diagnostic in R's ``mice`` package
-    (van Buuren & Groothuis-Oudshoorn, 2011, J. Stat. Software 45(3)).
-    The Gelman-Rubin statistic compares within-chain to between-chain
-    variance (Gelman & Rubin, 1992, Statistical Science 7(4), 457-472).
-    It is a diagnostic, not proof that the imputation model or missing-data
-    assumptions are valid. Identical chain histories are reported as
-    non-converged because they contain no observed between-chain stochasticity.
     """
     vars_to_use = _validate_mice_histories(histories, variables=variables)
 

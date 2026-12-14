@@ -951,16 +951,16 @@ def vis_miss_fct(
         The last facet's axes; the others are reachable through
         ``ax.figure.axes``.  This function has no *ax* keyword.
 
+    Raises
+    ------
+    ValueError
+        If the frame has no rows or no columns.
+
     Warns
     -----
     FutureWarning
         If :func:`vis_miss` does not support a keyword argument; it is ignored
         and a future release will raise ``TypeError``.
-
-    Raises
-    ------
-    ValueError
-        If the frame has no rows or no columns.
 
     Examples
     --------

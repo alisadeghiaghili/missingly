@@ -23,13 +23,16 @@ jobs:
       - name: Install native Polars adapter dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e '.[test,polars]'
+          # pyarrow backs the Arrow parity tests; they skip cleanly without it.
+          pip install -e '.[test,polars]' pyarrow
 
       - name: Test eager and lazy native Polars behavior
-        run: pytest tests/test_polars.py -v
+        run: pytest tests/test_polars.py tests/test_polars_parity.py tests/test_polars_memory.py -v
 
       - name: Execute Polars adapter docstring examples
-        run: python -m doctest missingly/polars_adapter.py
+        run: |
+          python -m doctest missingly/polars_adapter.py
+          python -m doctest missingly/arrow_adapter.py
 
   quality:
     name: Python quality baseline
@@ -53,6 +56,11 @@ jobs:
 
       - name: Type-check the package with mypy
         run: mypy missingly --ignore-missing-imports
+
+      - name: Validate public API docstring quality
+        run: |
+          python -m pip install pytest
+          python -m pytest tests/test_docstring_gates.py -q -p no:cacheprovider
 
       - name: Execute benchmark contract docstring examples
         run: python -m doctest missingly/benchmark.py
@@ -108,6 +116,13 @@ jobs:
 
       - name: Run pytest with coverage
         run: pytest tests/ -v --tb=short --cov=missingly --cov-branch --cov-report=xml --cov-report=term-missing
+
+      - name: Enforce the coverage ratchet
+        if: matrix.python-version == '3.12'
+        # Non-decreasing coverage floor on top of the pyproject fail_under:
+        # tools/coverage_ratchet.py compares the measurement with
+        # tools/coverage_baseline.json (missing baseline warns, never fails).
+        run: python tools/coverage_ratchet.py
 
       - name: Retain Python 3.12 coverage report
         if: matrix.python-version == '3.12'

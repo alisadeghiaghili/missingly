@@ -609,9 +609,32 @@ def vis_miss_cumsum_var(
 ) -> Any:
     """Line plot of cumulative % missing as variables are added.
 
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Input data.
+    figsize : tuple of float, default (8, 4)
+        Figure size used when *ax* is not given.
+    color : str, default "#4C72B0"
+        Line colour.
+    fontsize : int, default 11
+        Font size for tick labels.
+    ax : matplotlib.axes.Axes, optional
+        Existing axes to draw on.
+    missing_values : optional
+        Additional sentinel value or values treated as missing.
+
     Returns
     -------
     matplotlib.axes.Axes
+        The axes that were drawn on.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> ax = vis_miss_cumsum_var(pd.DataFrame({"a": [1.0, None], "b": [None, 2.0]}))
+    >>> ax.get_title()
+    'Cumulative missingness by variable'
     """
     df = _apply_sentinels(df, missing_values)
     pct = df.isnull().mean().sort_values(ascending=False) * 100
@@ -654,9 +677,32 @@ def vis_miss_cumsum_case(
 ) -> Any:
     """Line plot of cumulative % missing as rows are added.
 
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Input data.
+    figsize : tuple of float, default (8, 4)
+        Figure size used when *ax* is not given.
+    color : str, default "#dd8452"
+        Line colour.
+    fontsize : int, default 11
+        Font size for labels.
+    ax : matplotlib.axes.Axes, optional
+        Existing axes to draw on.
+    missing_values : optional
+        Additional sentinel value or values treated as missing.
+
     Returns
     -------
     matplotlib.axes.Axes
+        The axes that were drawn on.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> ax = vis_miss_cumsum_case(pd.DataFrame({"a": [1.0, None], "b": [None, 2.0]}))
+    >>> ax.get_title()
+    'Cumulative missingness by case'
     """
     df = _apply_sentinels(df, missing_values)
     row_miss = df.isnull().mean(axis=1).sort_values(ascending=False)
@@ -703,21 +749,41 @@ def vis_miss_span(
 
     Parameters
     ----------
+    df : pandas.DataFrame
+        Input data.
     column : str
         Column name to analyse.
     span_every : int
         Rolling window size (preferred parameter name).
     span : int, optional
         Alias for *span_every* (kept for backwards compatibility).
+    figsize : tuple of float, default (10, 4)
+        Figure size used when *ax* is not given.
+    color : str, default "#4C72B0"
+        Line colour.
+    fontsize : int, default 11
+        Font size for labels.
+    ax : matplotlib.axes.Axes, optional
+        Existing axes to draw on.
+    missing_values : optional
+        Additional sentinel value or values treated as missing.
 
     Returns
     -------
     matplotlib.axes.Axes
+        The axes that were drawn on.
+
     Raises
     ------
     ValueError
         If the frame has no columns.
 
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> ax = vis_miss_span(pd.DataFrame({"x": [1.0, None, 3.0]}), "x")
+    >>> ax.get_title()
+    "Missingness span: 'x' (window=20)"
     """
     df = _apply_sentinels(df, missing_values)
     window = span if span is not None else span_every

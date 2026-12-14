@@ -505,6 +505,18 @@ def simulate_mixed(
     values. Step *i* is seeded with ``random_state + i`` when *random_state*
     is an integer; with ``random_state=None`` every step draws from OS
     entropy and the whole mixture is not reproducible.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> frame = pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0], "b": [5.0, 6.0, 7.0, 8.0]})
+    >>> result = simulate_mixed(
+    ...     frame,
+    ...     [{"mechanism": "mcar", "columns": ["a"], "frac": 0.5}],
+    ...     random_state=0,
+    ... )
+    >>> int(result["a"].isna().sum())
+    2
     """
     if df.isnull().any().any():
         raise ValueError(

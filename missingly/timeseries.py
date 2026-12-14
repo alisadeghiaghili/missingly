@@ -128,7 +128,33 @@ def miss_ts_summary(
     *,
     missing_values: Optional[List] = None,
 ) -> pd.DataFrame:
-    """Per-column summary of missing gaps in a time-indexed DataFrame."""
+    """Per-column summary of missing gaps in a time-indexed DataFrame.
+
+    The index must be monotonically increasing; duplicate timestamps are
+    allowed. Gap lengths are counted in rows, not calendar time.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Time-indexed input data.
+    missing_values : list, optional
+        Additional sentinel values treated as missing on top of NaN.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per column, indexed by variable name, with columns
+        ``n_miss``, ``pct_miss``, ``n_gaps``, ``mean_gap``, ``max_gap``
+        (plus legacy aliases ``max_gap_len`` and ``median_gap``).
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> frame = pd.DataFrame({"a": [1.0, None, None, 4.0]})
+    >>> summary = miss_ts_summary(frame)
+    >>> summary.loc["a", ["n_miss", "n_gaps", "max_gap"]].tolist()
+    [2, 1, 2]
+    """
     _require_sorted(df)
     records = []
     for col in df.columns:
@@ -203,7 +229,35 @@ def vis_ts_miss(
     title: str = "Time Series Missingness",
     ax: Optional[matplotlib.axes.Axes] = None,
 ) -> matplotlib.axes.Axes:
-    """Tile heatmap showing missingness along the time axis."""
+    """Tile heatmap showing missingness along the time axis.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Time-indexed input data; the index must be monotonically increasing.
+    missing_values : list, optional
+        Additional sentinel values treated as missing on top of NaN.
+    figsize : tuple, optional
+        Figure size; a size proportional to the column count is used if omitted.
+    cmap : str, default "RdYlGn"
+        Colormap for the present/missing tiles.
+    title : str, default "Time Series Missingness"
+        Plot title.
+    ax : matplotlib.axes.Axes, optional
+        Existing axes to draw on.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The axes that were drawn on.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> ax = vis_ts_miss(pd.DataFrame({"a": [1.0, None], "b": [2.0, 3.0]}))
+    >>> ax.get_title()
+    'Time Series Missingness'
+    """
     _require_sorted(df)
     null_mask = _nullity(df, missing_values=missing_values)
     present = (~null_mask).astype(int)
@@ -320,7 +374,35 @@ def vis_miss_over_time(
     title: str = "Rolling Missingness Rate",
     ax: Optional[matplotlib.axes.Axes] = None,
 ) -> matplotlib.axes.Axes:
-    """Rolling-window missingness rate line chart."""
+    """Rolling-window missingness rate line chart.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Time-indexed input data; the index must be monotonically increasing.
+    missing_values : list, optional
+        Additional sentinel values treated as missing on top of NaN.
+    window : int, default 10
+        Rolling-window size in rows.
+    figsize : tuple, optional
+        Figure size; ``(12, 4)`` is used if omitted.
+    title : str, default "Rolling Missingness Rate"
+        Plot title.
+    ax : matplotlib.axes.Axes, optional
+        Existing axes to draw on.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The axes that were drawn on.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> ax = vis_miss_over_time(pd.DataFrame({"a": [1.0, None, 3.0]}))
+    >>> ax.get_title()
+    'Rolling Missingness Rate'
+    """
     _require_sorted(df)
     null_mask = _nullity(df, missing_values=missing_values).astype(float)
     rolling_rate = null_mask.rolling(window=window, min_periods=1).mean() * 100
@@ -387,7 +469,51 @@ def impute_ts(
     spline_order: int = 3,
     missing_values: Optional[List] = None,
 ) -> pd.DataFrame:
-    """Time-series-aware imputation."""
+    """Time-series-aware imputation.
+
+    Fills missing values column by column using an interpolation method that
+    respects the row order of the (monotonically increasing) index. Non-numeric
+    columns are forward-filled regardless of *method*.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Time-indexed input data; the index must be monotonically increasing.
+    method : {"ffill", "bfill", "linear", "time", "spline"}, optional
+        Interpolation method for numeric columns. Defaults to ``"linear"``
+        when neither *method* nor *strategy* is given.
+    strategy : {"ffill", "bfill", "linear", "time", "spline"}, optional
+        Backwards-compatible alias for *method*. Passing both with different
+        values raises.
+    columns : list of str, optional
+        Restrict imputation to these columns; all columns by default.
+    limit : int, optional
+        Maximum number of consecutive values to fill (pandas ``limit``).
+    spline_order : int, default 3
+        Spline order when *method* is ``"spline"``.
+    missing_values : list, optional
+        Additional sentinel values treated as missing on top of NaN.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Copy of *df* with missing values filled.
+
+    Raises
+    ------
+    ValueError
+        If *method* and *strategy* disagree, or the resolved method is not one
+        of the five supported interpolation methods.
+    KeyError
+        If *columns* names a column that is not in *df*.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> frame = pd.DataFrame({"a": [1.0, None, 3.0]})
+    >>> impute_ts(frame, method="linear").loc[1, "a"]
+    2.0
+    """
     method = _resolve_ts_method(method, strategy)
 
     _require_sorted(df)

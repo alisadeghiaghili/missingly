@@ -277,16 +277,16 @@ def shadow_scatter(
     matplotlib.axes.Axes
         The axes that were drawn on.
 
+    Raises
+    ------
+    ValueError
+        If the frame has no columns.
+
     Warns
     -----
     FutureWarning
         If any keyword argument (including ``interactive``) is given; it is
         ignored and a future release will raise ``TypeError``.
-
-    Raises
-    ------
-    ValueError
-        If the frame has no columns.
 
     Examples
     --------
@@ -373,7 +373,30 @@ def scatter_miss(
     y: str,
     **kwargs: Any,
 ) -> Any:
-    """Alias for :func:`shadow_scatter`."""
+    """Alias for :func:`shadow_scatter`.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Input data.
+    x : str
+        Column plotted on the horizontal axis.
+    y : str
+        Column plotted on the vertical axis.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The axes that were drawn on. All additional keyword arguments are
+        forwarded to :func:`shadow_scatter`.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> ax = scatter_miss(pd.DataFrame({"x": [1.0, None], "y": [2.0, 2.0]}), "x", "y")
+    >>> ax.get_xlabel()
+    'x'
+    """
     return shadow_scatter(df, x, y, **kwargs)
 
 
@@ -401,17 +424,43 @@ def vis_impute_dist(
 
     Parameters
     ----------
+    df_before : pandas.DataFrame
+        Data before imputation.
+    df_after : pandas.DataFrame
+        Data after imputation.
     column : str
         Column to compare.
+    figsize : tuple of float, default (8, 4)
+        Figure size used when *ax* is not given.
+    bins : int, default 30
+        Number of histogram bins, shared by both panels.
+    color_before, color_after : str
+        Colours of the before and after histograms.
+    fontsize : int, default 11
+        Font size for labels and title.
+    ax : matplotlib.axes.Axes, optional
+        Existing axes to draw on.
+    missing_values : optional
+        Additional sentinel value or values treated as missing.
 
     Returns
     -------
     matplotlib.axes.Axes
+        The axes that were drawn on.
+
     Raises
     ------
     ValueError
         If the frame has no columns.
 
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> before = pd.DataFrame({"x": [1.0, None, 3.0]})
+    >>> after = pd.DataFrame({"x": [1.0, 2.0, 3.0]})
+    >>> ax = vis_impute_dist(before, after, "x")
+    >>> ax.get_title()
+    "Distribution of 'x': before vs after imputation"
     """
     df_before = _apply_sentinels(df_before, missing_values)
     df_after = _apply_sentinels(df_after, missing_values)
@@ -536,6 +585,16 @@ def miss_impute_compare(
     Returns
     -------
     matplotlib.figure.Figure
+        The figure containing the grid of histograms.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> original = pd.DataFrame({"x": [1.0, None, 3.0]})
+    >>> after = pd.DataFrame({"x": [1.0, 2.0, 3.0]})
+    >>> fig = miss_impute_compare(original, after)
+    >>> len(fig.axes)
+    2
     """
     original = _apply_sentinels(original, missing_values)
 

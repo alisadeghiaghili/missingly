@@ -36,6 +36,8 @@ they are treated as current defects.
   currently 90% line and branch coverage. That value is the single source of the
   enforced gate; the active 98% target (#69) is raised there only once real
   coverage reaches it.
+  On top of that floor, `tools/coverage_ratchet.py` enforces a non-decreasing
+  coverage ratchet against the committed `tools/coverage_baseline.json` (#60).
 - Core/static plotting is offline-only: it makes no network requests, never
   writes a user font cache, and does not import DQT. RTL uses an explicitly
   packaged font only when present, otherwise local system-font fallback with a
@@ -746,16 +748,31 @@ currently resolves to the module rather than the documented singleton, and
 
 ### [ ] T2. Docstring and typing policy
 - NumPy-style docstrings. English only. `mypy --strict` passes.
+- The NumPy-style docstring check is now executable:
+  `tests/test_docstring_gates.py` validates the `missingly.__all__` surface
+  (summary line, canonical section order, Parameters/Returns/Examples where
+  applicable, no stale documented parameters) and runs in the CI quality job
+  (#60). Type checking currently runs as `mypy missingly
+  --ignore-missing-imports`; `--strict` remains open.
 - **Acceptance:** a NumPy-style docstring check, `mypy --strict` exits
   0, and doctest collection plus all public examples pass from an installed package.
 
 ### [ ] T3. CI pipeline
-- GitHub Actions: `lint`, `typecheck`, `docstrings`, `doctest`, `test`, package build,
-  dependency audit, and docs build. Matrix: supported Python versions and Windows,
-  macOS, and Linux coverage as defined by release policy.
+- Enforced now in `.github/workflows/ci.yml` (#60): the quality job runs the
+  ruff lint/format ratchet (`tools/ruff_ratchet.py`), `mypy
+  missingly --ignore-missing-imports`, the public-API docstring gate, benchmark
+  doctests, and actionlint; the test job runs the full suite with branch
+  coverage on Python 3.9–3.14 and, on 3.12, the coverage ratchet
+  (`tools/coverage_ratchet.py`); the polars job runs the native Polars/Arrow
+  suites and doctests; the package job builds and validates both distributions;
+  the docs job builds Sphinx with `-W`. Third-party actions are SHA-pinned.
+  Windows/macOS matrix legs, the dependency audit, and doctest collection from
+  the installed package remain planned.
 - Coverage gate: `fail_under` in `pyproject.toml` (currently
   90% line and branch coverage) is the enforced floor; issue #69 raises it to 98% only after real
-  coverage is measured at that level.
+  coverage is measured at that level. The non-decreasing coverage ratchet
+  (`tools/coverage_baseline.json`, recorded by the release owner on a settled
+  tree) prevents measured coverage from dropping between pull requests.
 - No unexplained warning, skip, xfail, or optional dependency degradation can produce a
   green release check.
 

@@ -90,6 +90,66 @@ run `--update`; commit the refreshed baseline in the same pull request. Do not
 raise the baseline to hide a new violation. Tests for the gate live in
 `tests/test_ruff_ratchet.py`.
 
+## Coverage ratchet
+
+On top of the hard `fail_under` floor in `pyproject.toml` (the single source
+of the minimum-coverage policy), CI enforces a *non-decreasing* coverage
+ratchet: `tools/coverage_ratchet.py` compares the measured line and branch
+coverage against `tools/coverage_baseline.json` and fails when coverage drops
+beyond a documented 0.1-point tolerance (which absorbs interpreter/platform
+measurement noise). A missing baseline file is a loud warning, never a
+failure; the baseline is recorded once on a settled tree by the release
+owner.
+
+```bash
+pytest tests/ --cov=missingly --cov-branch --cov-report=xml  # produce coverage.xml
+python tools/coverage_ratchet.py                             # check against the baseline
+python tools/coverage_ratchet.py --update                    # raise the baseline after coverage improved
+python tools/coverage_ratchet.py --update --allow-lower      # ONLY with a reviewed, intentional drop
+```
+
+Rules:
+
+- `--update` refuses to lower the baseline unless `--allow-lower` is also
+  given; lowering is an explicit, reviewable decision committed in the same
+  pull request.
+- Fix a regression by testing the new or changed code — never by lowering
+  the baseline or excluding the uncovered file.
+- Do not copy measured percentages into documentation; the baseline file and
+  `pyproject.toml` are the only sources.
+- Tests for the gate live in `tests/test_coverage_ratchet.py`.
+
+## Docstring gate
+
+`tests/test_docstring_gates.py` is an executable docstring-quality gate for
+the public API. It walks `missingly.__all__` and requires every symbol to
+have a numpydoc-convention docstring: a one-line summary, sections in
+numpydoc's canonical order, a `Parameters` section wherever the signature
+takes parameters, a `Returns` section wherever the signature annotates a
+non-`None` return, an `Examples` section, and no documented parameter that
+does not exist in the live signature (the doc-vs-code integrity rule).
+
+```bash
+python -m pytest tests/test_docstring_gates.py -q -p no:cacheprovider
+```
+
+Rules:
+
+- Fix violations by editing the docstring — never by weakening the gate.
+- The gate's `EXEMPT` mapping is for genuinely exempt symbols only (each
+  entry needs a written reason); it is not a place to park real violations.
+- The CI quality job runs this gate on every pull request.
+
+## What CI enforces
+
+| Job | Gate |
+|---|---|
+| quality | ruff lint/format ratchet (`tools/ruff_ratchet.py`), `mypy missingly --ignore-missing-imports`, docstring gate, benchmark doctests, actionlint |
+| test (3.9–3.14) | full pytest suite with branch coverage; `fail_under` from `pyproject.toml`; on 3.12 also the coverage ratchet (`tools/coverage_ratchet.py`) |
+| polars | native Polars suite incl. Arrow parity and memory tests, plus Polars/Arrow adapter doctests |
+| package | wheel + sdist build and `twine check` |
+| docs | Sphinx HTML build with warnings as errors |
+
 ## Project rules
 
 ### Supported runtime

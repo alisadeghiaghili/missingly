@@ -604,14 +604,6 @@ def impute_logreg(
     FutureWarning
         If ``random_state`` is a boolean; it is treated as ``1`` or ``0``.
 
-    Examples
-    --------
-    >>> import pandas as pd, numpy as np
-    >>> df = pd.DataFrame({"a": [1.0, np.nan, 0.0, 1.0, 0.0]})
-    >>> result = impute_logreg(df, random_state=0)
-    >>> bool(result["a"].isna().any())
-    False
-
     Notes
     -----
     This method is best suited for binary variables (0/1 or two-level
@@ -627,6 +619,14 @@ def impute_logreg(
     predictors and returned unimputed; each is named in a :class:`UserWarning`
     (finding F-104) so the result is never silently incomplete.  Use
     ``impute_mice``, ``impute_knn`` or ``impute_mean`` to complete every column.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({"a": [1.0, np.nan, 0.0, 1.0, 0.0]})
+    >>> result = impute_logreg(df, random_state=0)
+    >>> bool(result["a"].isna().any())
+    False
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")
@@ -772,14 +772,6 @@ def impute_polyreg(
     FutureWarning
         If ``random_state`` is a boolean; it is treated as ``1`` or ``0``.
 
-    Examples
-    --------
-    >>> import pandas as pd, numpy as np
-    >>> df = pd.DataFrame({"color": ["red", np.nan, "blue", "green", "red"]})
-    >>> result = impute_polyreg(df, random_state=0)
-    >>> bool(result["color"].isna().any())
-    False
-
     Notes
     -----
     Best suited for nominal categorical variables with 3+ levels.
@@ -794,6 +786,14 @@ def impute_polyreg(
     predictors and returned unimputed; each is named in a :class:`UserWarning`
     (finding F-104) so the result is never silently incomplete.  Use
     ``impute_mice``, ``impute_knn`` or ``impute_mean`` to complete every column.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({"color": ["red", np.nan, "blue", "green", "red"]})
+    >>> result = impute_polyreg(df, random_state=0)
+    >>> bool(result["color"].isna().any())
+    False
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")
@@ -1030,14 +1030,6 @@ def impute_polr(
     FutureWarning
         If ``random_state`` is a boolean; it is treated as ``1`` or ``0``.
 
-    Examples
-    --------
-    >>> import pandas as pd, numpy as np
-    >>> df = pd.DataFrame({"grade": ["A", np.nan, "B", "C", "A"]})
-    >>> result = impute_polr(df, random_state=0)
-    >>> bool(result["grade"].isna().any())
-    False
-
     Notes
     -----
     Best suited for ordinal categorical variables (natural ordering).
@@ -1060,6 +1052,14 @@ def impute_polr(
     predictors and returned unimputed; each is named in a :class:`UserWarning`
     (finding F-104) so the result is never silently incomplete.  Use
     ``impute_mice``, ``impute_knn`` or ``impute_mean`` to complete every column.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({"grade": ["A", np.nan, "B", "C", "A"]})
+    >>> result = impute_polr(df, random_state=0)
+    >>> bool(result["grade"].isna().any())
+    False
     """
     validate_dataframe(df, param="df")
     validate_positive_int(max_iter, param="max_iter")

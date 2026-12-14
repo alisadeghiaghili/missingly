@@ -4,6 +4,11 @@ These tests pin the quality gates that WP-02 repairs: the R-oracle workflow
 must run when Missingly code changes, the coverage threshold must have a single
 source of truth, fixture CSVs must never be git-ignored, actionlint must lint
 the workflows, and third-party actions must be pinned to commit SHAs.
+
+Issue #60 additions: the quality job must enforce the docstring gate, and the
+test job must enforce the coverage ratchet after the coverage-producing pytest
+run (the ratchet is a tool invocation, never the forbidden ``--cov-fail-under``
+flag).
 """
 
 from __future__ import annotations
@@ -44,6 +49,8 @@ ORACLE_FIXTURE_PATHS = (
 )
 MINIMUM_COVERAGE = 90
 COVERAGE_FLAG = "--cov-fail-under"
+COVERAGE_RATCHET_TOOL = "tools/coverage_ratchet.py"
+DOCSTRING_GATE_TEST = "tests/test_docstring_gates.py"
 _SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 _SHA_PIN_WITH_TAG_COMMENT = re.compile(
     r"uses:\s*\S+@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*$"
@@ -172,3 +179,57 @@ def test_pinned_actions_carry_a_version_comment(path: Path) -> None:
             assert _SHA_PIN_WITH_TAG_COMMENT.search(line), (
                 f"{path.name}: missing '# vX.Y.Z': {line}"
             )
+
+
+def _job_steps(workflow: dict[str, Any], job_name: str) -> list[dict[str, Any]]:
+    return workflow["jobs"][job_name].get("steps", [])
+
+
+def test_ci_quality_job_enforces_the_docstring_gate() -> None:
+    workflow = _load_workflow(CI_WORKFLOW)
+    runs = [step.get("run", "") for step in _job_steps(workflow, "quality")]
+    gate_runs = [run for run in runs if DOCSTRING_GATE_TEST in run]
+    assert gate_runs, f"the quality job must run {DOCSTRING_GATE_TEST}"
+    # The quality extra does not carry pytest, so the step must install it.
+    assert any("pip install" in run for run in gate_runs), (
+        "the docstring gate step must install pytest first"
+    )
+
+
+def test_ci_test_job_enforces_the_coverage_ratchet_after_pytest() -> None:
+    workflow = _load_workflow(CI_WORKFLOW)
+    steps = _job_steps(workflow, "test")
+    pytest_indexes = [
+        index for index, step in enumerate(steps) if "--cov=" in step.get("run", "")
+    ]
+    ratchet_indexes = [
+        index
+        for index, step in enumerate(steps)
+        if COVERAGE_RATCHET_TOOL in step.get("run", "")
+    ]
+    assert pytest_indexes, "the test job must run pytest with coverage"
+    assert ratchet_indexes, (
+        f"the test job must run {COVERAGE_RATCHET_TOOL} against the measurement"
+    )
+    assert min(ratchet_indexes) > max(pytest_indexes), (
+        "the coverage ratchet must run after the coverage-producing pytest step"
+    )
+
+
+def test_coverage_ratchet_tool_supports_update_and_lower_override() -> None:
+    tool = REPOSITORY_ROOT / COVERAGE_RATCHET_TOOL
+    assert tool.exists(), "tools/coverage_ratchet.py is missing"
+    text = tool.read_text(encoding="utf-8")
+    assert "--update" in text, "the ratchet must support baseline updates"
+    assert "--allow-lower" in text, (
+        "lowering the baseline must require an explicit override flag"
+    )
+
+
+def test_docstring_gate_test_module_exists() -> None:
+    gate = REPOSITORY_ROOT / DOCSTRING_GATE_TEST
+    assert gate.exists(), f"{DOCSTRING_GATE_TEST} is missing"
+    text = gate.read_text(encoding="utf-8")
+    assert "EXEMPT" in text, (
+        "the docstring gate must keep its exemptions explicit and documented"
+    )

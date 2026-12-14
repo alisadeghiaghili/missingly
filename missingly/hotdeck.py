@@ -369,17 +369,6 @@ def impute_hotdeck_random(
     FutureWarning
         If ``random_state`` is a boolean; it is treated as ``1`` or ``0``.
 
-    Examples
-    --------
-    >>> import pandas as pd, numpy as np
-    >>> df = pd.DataFrame({"age": [25.0, np.nan, 35.0, np.nan]})
-    >>> impute_hotdeck_random(df, random_state=0)
-        age
-    0  25.0
-    1  35.0
-    2  35.0
-    3  35.0
-
     Notes
     -----
     This method is equivalent to SAS ``PROC SURVEYIMPUTE METHOD=SRS``
@@ -399,6 +388,17 @@ def impute_hotdeck_random(
     imputation for survey non-response. *International Statistical
     Review*, 78(1), 40-64.
     https://doi.org/10.1111/j.1751-5823.2010.00103.x
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({"age": [25.0, np.nan, 35.0, np.nan]})
+    >>> impute_hotdeck_random(df, random_state=0)
+        age
+    0  25.0
+    1  35.0
+    2  35.0
+    3  35.0
     """
     validate_dataframe(df, param="df")
     df = _normalize_missing(df)
@@ -460,6 +460,13 @@ def impute_hotdeck_sequential(
     ValueError
         If *direction* is not one of the supported values.
 
+    Notes
+    -----
+    Forward fill (LOCF) is equivalent to pandas ``ffill()`` and is
+    common in time-ordered panel datasets where the last observed
+    value is the best proxy for the next period.  It assumes data are
+    MAR or MCAR; using LOCF under MNAR inflates bias.
+
     Examples
     --------
     >>> import pandas as pd, numpy as np
@@ -476,13 +483,6 @@ def impute_hotdeck_sequential(
     1   10.0
     2   10.0
     3   30.0
-
-    Notes
-    -----
-    Forward fill (LOCF) is equivalent to pandas ``ffill()`` and is
-    common in time-ordered panel datasets where the last observed
-    value is the best proxy for the next period.  It assumes data are
-    MAR or MCAR; using LOCF under MNAR inflates bias.
     """
     validate_dataframe(df, param="df")
     if direction not in {"forward", "backward", "nearest"}:
@@ -558,20 +558,6 @@ def impute_hotdeck_weighted(
     FutureWarning
         If ``random_state`` is a boolean; it is treated as ``1`` or ``0``.
 
-    Examples
-    --------
-    >>> import pandas as pd, numpy as np
-    >>> df = pd.DataFrame({
-    ...     "age":  [25.0, np.nan, 35.0, 40.0],
-    ...     "income": [30000.0, 45000.0, np.nan, 60000.0],
-    ... })
-    >>> impute_hotdeck_weighted(df, n_donors=2, random_state=0)
-        age   income
-    0  25.0  30000.0
-    1  40.0  45000.0
-    2  35.0  60000.0
-    3  40.0  60000.0
-
     Notes
     -----
     This method is the closest Python equivalent to R's ``VIM::hotdeck()``
@@ -589,6 +575,20 @@ def impute_hotdeck_weighted(
     Gower, J.C. (1971). A general coefficient of similarity and some
     of its properties. *Biometrics*, 27(4), 857-871.
     Andridge & Little (2010), ibid.
+
+    Examples
+    --------
+    >>> import pandas as pd, numpy as np
+    >>> df = pd.DataFrame({
+    ...     "age":  [25.0, np.nan, 35.0, 40.0],
+    ...     "income": [30000.0, 45000.0, np.nan, 60000.0],
+    ... })
+    >>> impute_hotdeck_weighted(df, n_donors=2, random_state=0)
+        age   income
+    0  25.0  30000.0
+    1  40.0  45000.0
+    2  35.0  60000.0
+    3  40.0  60000.0
     """
     validate_dataframe(df, param="df")
     validate_positive_int(n_donors, param="n_donors")
