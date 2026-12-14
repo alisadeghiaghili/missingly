@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Predictive mean matching (`impute_pmm` and the
+  `MissinglyImputer(strategy="pmm")` transformer path) no longer depends on
+  NumPy's implementation-defined `argpartition` order when selecting the
+  *k* nearest donors. The donor pool is now ordered canonically (score
+  distance ascending, then donor index ascending), so a fixed
+  `random_state` yields the same imputed values on every supported NumPy
+  stack — the same root cause and fix as the weighted hot-deck repair
+  released in 2.0.1 (issue #125, extended to PMM). **Disclosure: the
+  seed→output mapping for seeded PMM changes**; the golden `pmm` entry for
+  the `numpy2.3-pandas2-sklearn1.7` stack was re-recorded accordingly (the
+  W-05 re-record precedent), and the frozen legacy-transformer parity test
+  now documents the one deliberate strategy exception with replacement
+  characterisation tests.
+- Weighted hot-deck donor selection gained canonical-pool-order,
+  permutation-invariance, and tied-donor exchangeability regression tests
+  (issue #125 acceptance).
+
 ## [2.0.2] - 2026-12-14
 
 ### Changed
