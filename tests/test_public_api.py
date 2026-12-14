@@ -293,3 +293,25 @@ def test_mi_inference_symbol_exists_and_in_all(symbol):
 def test_mi_inference_function_is_callable(symbol):
     """Every issue-#79 MI function must be callable."""
     assert callable(getattr(missingly, symbol))
+
+
+# ---------------------------------------------------------------------------
+# FCS engine (issue #71) — additive public surface
+# ---------------------------------------------------------------------------
+
+
+def test_impute_fcs_exported_and_callable():
+    """The FCS engine is a public, callable member of the package namespace."""
+    assert hasattr(missingly, "impute_fcs")
+    assert callable(missingly.impute_fcs)
+    assert "impute_fcs" in missingly.__all__
+
+
+def test_impute_fcs_fills_missing_cells_via_public_namespace():
+    """A public-namespace smoke run fills missing cells and keeps observed ones."""
+    df = pd.DataFrame({"a": [1.0, np.nan, 3.0], "b": [np.nan, 2.0, 3.0]})
+    result = missingly.impute_fcs(df, max_iter=2, random_state=0)
+    assert not result.isna().any().any()
+    pd.testing.assert_series_equal(
+        result.loc[[0, 2], "a"], df.loc[[0, 2], "a"], check_names=False
+    )

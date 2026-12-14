@@ -23,7 +23,7 @@ Public API
     impute_mean, impute_median, impute_mode,
     impute_knn, impute_mice, impute_rf, impute_gb,
     impute_hotdeck_random, impute_hotdeck_sequential, impute_hotdeck_weighted,
-    make_imputer
+    make_imputer, impute_fcs
 
 **sklearn-style**::
 
@@ -147,6 +147,11 @@ from missingly.impute import (
     make_imputer,
     FittedImputer,
 )
+
+# ---------------------------------------------------------------------------
+# Fully conditional specification (FCS) engine (issue #71)
+# ---------------------------------------------------------------------------
+from missingly._fcs import impute_fcs
 
 # Hot-deck imputation
 from missingly.hotdeck import (
@@ -342,6 +347,8 @@ __all__ = [
     "impute_knn", "impute_mice", "impute_pmm",
     "impute_logreg", "impute_polyreg", "impute_polr",
     "impute_rf", "impute_gb",
+    # Imputation — validated FCS engine (issue #71)
+    "impute_fcs",
     # Imputation — hot-deck
     "impute_hotdeck_random", "impute_hotdeck_sequential", "impute_hotdeck_weighted",
     # FittedImputer factory

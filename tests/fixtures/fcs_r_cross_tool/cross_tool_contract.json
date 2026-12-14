@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "status": "provisional_pending_r_execution",
+  "reference_tool": "R mice",
+  "reference_tool_version": "3.19.0",
+  "seed": 71,
+  "dataset_sha256": "8bae6763c8e5259b272e02789b519c518c7c4a8b8e30e5566cc1f7c7c618361e",
+  "estimand": "aggregate completed-value quantities: pooled imputed-cell means (y), pooled imputed-cell category proportions (b, m, o) and the Rubin-pooled slope of y ~ x1",
+  "tolerances": {
+    "pooled_mean_y": 0.5,
+    "pooled_prop_b_yes": 0.1,
+    "pooled_prop_b_no": 0.1,
+    "pooled_prop_m_red": 0.1,
+    "pooled_prop_m_green": 0.1,
+    "pooled_prop_m_blue": 0.1,
+    "pooled_prop_o_low": 0.1,
+    "pooled_prop_o_mid": 0.1,
+    "pooled_prop_o_high": 0.1,
+    "rubin_qbar_slope_y_x1": 0.5
+  }
+}
