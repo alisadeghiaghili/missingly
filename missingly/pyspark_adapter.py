@@ -36,6 +36,8 @@ first; the pandas-side preprocessing equivalent is
 
 from __future__ import annotations
 
+import operator
+from functools import reduce
 import threading
 from typing import Any
 
@@ -390,7 +392,12 @@ def pyspark_miss_case(frame: Any) -> Any:
     _as_spark(frame, "pyspark_miss_case")
     columns = frame.columns
     if columns:
-        miss = F.sum(*[F.col(name).isNull().cast("long") for name in columns])
+        # Row-wise count of null indicators. pyspark's ``F.sum`` aggregates a
+        # single column (its signature is ``sum(col)``), so the per-column
+        # indicator expressions are combined with ``+`` — Column.__add__ is
+        # row-wise addition, stable across pyspark versions.
+        indicators = [F.col(name).isNull().cast("long") for name in columns]
+        miss = reduce(operator.add, indicators)
         denominator = F.lit(float(len(columns)))
     else:
         # A frame without columns has no nulls by definition, and the pandas
@@ -527,9 +534,13 @@ def pyspark_complete_cases(frame: Any) -> Any:
     _as_spark(frame, "pyspark_complete_cases")
     columns = frame.columns
     if columns:
-        complete_flag = F.sum(
-            *[F.col(name).isNull().cast("long") for name in columns]
-        ) == F.lit(0)
+        # Row-wise "every column is non-null" flag: combine the per-column
+        # isNotNull indicators with ``&`` (Column.__and__ is boolean AND),
+        # then aggregate the row-level flag with a single F.sum — nesting an
+        # aggregate inside another aggregate is rejected by Spark
+        # (NESTED_AGGREGATE_FUNCTION).
+        not_null = [F.col(name).isNotNull() for name in columns]
+        complete_flag = reduce(operator.and_, not_null)
     else:
         complete_flag = F.lit(True)
     aggregated = frame.agg(

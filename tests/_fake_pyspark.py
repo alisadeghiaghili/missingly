@@ -82,6 +82,9 @@ class Column(Expr):
     def isNull(self) -> Expr:  # noqa: N802 - mirrors the pyspark API
         return IsNull(self)
 
+    def isNotNull(self) -> Expr:  # noqa: N802 - mirrors the pyspark API
+        return IsNotNull(self)
+
     def cast(self, type_name: str) -> Expr:
         return Cast(self, type_name)
 
@@ -111,6 +114,18 @@ class Column(Expr):
 
     def __rtruediv__(self, other: Any) -> Expr:
         return BinOp("/", _as_expr(other), self)
+
+    def __add__(self, other: Any) -> Expr:
+        return BinOp("+", self, _as_expr(other))
+
+    def __radd__(self, other: Any) -> Expr:
+        return BinOp("+", _as_expr(other), self)
+
+    def __and__(self, other: Any) -> Expr:
+        return BinOp("&", self, _as_expr(other))
+
+    def __rand__(self, other: Any) -> Expr:
+        return BinOp("&", _as_expr(other), self)
 
     def __gt__(self, other: Any) -> Expr:
         return BinOp(">", self, _as_expr(other))
@@ -189,6 +204,20 @@ class IsNull(Column):
         return self.child.eval(row) is None
 
 
+class IsNotNull(Column):
+    """``expr.isNotNull()`` — True when the value is not None."""
+
+    def __init__(self, child: Expr) -> None:
+        self.child = child
+
+    @property
+    def children(self) -> tuple:
+        return (self.child,)
+
+    def eval(self, row: Sequence) -> Any:
+        return self.child.eval(row) is not None
+
+
 class Cast(Column):
     """``expr.cast(type_name)`` — Python-level value coercion."""
 
@@ -258,26 +287,30 @@ class BinOp(Column):
 
 
 class Sum(Column):
-    """``F.sum(*cols)`` — row-wise with several args, aggregate in agg()."""
+    """``F.sum(col)`` — aggregate sum of ONE column.
 
-    def __init__(self, *cols: Any) -> None:
-        self.cols = tuple(_as_column(col) for col in cols)
+    The real pyspark signature is ``sum(col)`` (single column); accepting
+    several positional arguments here would mask exactly the kind of arity
+    bug the fake exists to catch (the adapter's ``F.sum(*cols)`` misuse,
+    found by the real-Spark CI job). Row-wise multi-column addition uses
+    ``Column.__add__`` instead.
+    """
+
+    def __init__(self, col: Any) -> None:
+        self.col = _as_column(col)
 
     @property
     def children(self) -> tuple:
-        return self.cols
+        return (self.col,)
 
     def over(self, spec: WindowSpec) -> Expr:
         return WindowAgg(self, spec)
 
     def eval(self, row: Sequence) -> Any:
-        values = [col.eval(row) for col in self.cols]
-        if any(value is None for value in values):
-            return None
-        return sum(values)
+        return self.col.eval(row)
 
     def agg_value(self, rows: Sequence) -> Any:
-        values = [column.eval(row) for column in self.cols for row in rows]
+        values = [self.col.eval(row) for row in rows]
         present = [value for value in values if value is not None]
         if not present:
             return None
@@ -745,14 +778,11 @@ class SparkSession:
         ]
         return DataFrame(rows, columns, self)
 
-    @property
-    def empty_data_frame(self) -> DataFrame:
-        """A frame with no columns and no rows."""
-        return DataFrame([], [], self)
-
 
 SparkSession.createDataFrame = SparkSession.create_data_frame
-SparkSession.emptyDataFrame = SparkSession.empty_data_frame
+# NOTE: no ``emptyDataFrame`` alias here on purpose — real pyspark 3.5's
+# SparkSession has no such attribute (the zero-column test builds empty
+# relations via ``createDataFrame([], StructType([]))`` instead).
 
 
 def _cast(value: Any, type_name: str) -> Any:
@@ -821,6 +851,8 @@ _BIN_OPS = {
     "-": lambda left, right: left - right,
     "*": lambda left, right: left * right,
     "/": lambda left, right: left / right,
+    "+": lambda left, right: left + right,
+    "&": lambda left, right: bool(left) & bool(right),
     ">": lambda left, right: left > right,
     "==": lambda left, right: left == right,
 }

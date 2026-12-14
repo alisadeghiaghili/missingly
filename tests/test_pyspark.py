@@ -367,7 +367,7 @@ def test_zero_column_frame_yields_empty_results_with_result_schema(
     spark: Any,
 ) -> None:
     """Zero columns: empty results carrying the documented result columns."""
-    sdf = spark.emptyDataFrame
+    sdf = _zero_column_frame(spark)
 
     summary = pyspark_missing_summary(sdf)
     assert summary.columns == [
@@ -391,6 +391,22 @@ def test_zero_column_frame_yields_empty_results_with_result_schema(
     assert complete["n_complete_cases"] == 0
     assert complete["n_rows"] == 0
     assert complete["pct_complete_cases"] == 0.0
+
+
+def _zero_column_frame(spark: Any) -> Any:
+    """Build a zero-column, zero-row frame in a version-portable way.
+
+    ``SparkSession.emptyDataFrame`` does not exist in pyspark 3.5, so the
+    canonical empty relation is built from an empty list with an empty
+    :class:`pyspark.sql.types.StructType`; ``range(0).select()`` is the
+    documented fallback for Spark versions that reject the empty schema.
+    """
+    from pyspark.sql.types import StructType  # noqa: PLC0415
+
+    try:
+        return spark.createDataFrame([], StructType([]))
+    except Exception:  # noqa: BLE001 - version-portability shim
+        return spark.range(0).select()
 
 
 @requires_spark

@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import sys
 
-import polars as pl
-import pyarrow as pa
 import pytest
 
 from missingly.arrow_adapter import arrow_missing_summary
@@ -21,6 +19,12 @@ from missingly.polars_adapter import (
     polars_missing_summary,
     polars_shadow_wide,
 )
+
+# Module-level skips mirror tests/test_polars.py: the whole module skips on
+# stacks without the optional backends (the ImportError-guard tests below
+# mask sys.modules themselves, so they need the real packages only to run).
+pl = pytest.importorskip("polars")
+pa = pytest.importorskip("pyarrow")
 
 
 def test_missing_summary_empty_schema():

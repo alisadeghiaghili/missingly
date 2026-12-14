@@ -27,7 +27,7 @@ jobs:
           pip install -e '.[test,polars]' pyarrow
 
       - name: Test eager and lazy native Polars behavior
-        run: pytest tests/test_polars.py tests/test_polars_parity.py tests/test_polars_memory.py -v
+        run: pytest tests/test_polars.py tests/test_polars_parity.py tests/test_polars_memory.py tests/test_polars_arrow_coverage.py -v
 
       - name: Execute Polars adapter docstring examples
         run: |
@@ -104,6 +104,15 @@ jobs:
           python -m pip install --upgrade pip
           pip uninstall -y missingly || true
           pip install -e '.[test,all]'
+
+      - name: Install Polars/Arrow adapter dependencies (3.12 coverage leg)
+        if: matrix.python-version == '3.12'
+        # The committed coverage-ratchet baseline was measured with the
+        # Polars/Arrow adapter suites exercised, so install them on the
+        # ratchet leg. polars has no Python 3.14 wheel yet; the other legs
+        # run those suites' clean-skip path instead (fail_under still gates
+        # them at the pyproject floor).
+        run: pip install polars pyarrow
 
       - name: Verify public API is importable
         run: |
