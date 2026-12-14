@@ -258,3 +258,38 @@ def test_test_pattern_monotone_alias_exists():
     from missingly import _test_pattern_monotone
     assert _test_pattern_monotone is missingly.pattern_monotone_test
 
+
+# ---------------------------------------------------------------------------
+# MI inference breadth / MNAR sensitivity / MI I/O (issue #79)
+# ---------------------------------------------------------------------------
+
+MI_INFERENCE_FUNCTIONS = [
+    "barnard_rubin_df", "mi_t_inference", "mi_joint_wald_test",
+    "pool_model_results", "pool_linear_contrast", "pool_predictions",
+    "d1_mi_vs_reference", "d2_between_variability",
+    "d3_imputation_sensitivity", "composite_imputation_diagnostic",
+    "delta_adjust_frame", "run_delta_sensitivity", "tipping_point",
+    "compute_missingness_patterns", "apply_pattern_offsets",
+    "pattern_mixture_sensitivity",
+    "to_long_format", "from_long_format", "to_wide_format",
+    "from_wide_format", "validate_mi_roundtrip",
+    "mi_object_fingerprint", "mi_provenance", "verify_mi_provenance",
+]
+
+MI_INFERENCE_TYPES = [
+    "PooledModelResult", "MiTInference", "JointWaldResult", "DDiagnostic",
+    "DeltaSensitivityResult", "TippingPointResult",
+]
+
+
+@pytest.mark.parametrize("symbol", MI_INFERENCE_FUNCTIONS + MI_INFERENCE_TYPES)
+def test_mi_inference_symbol_exists_and_in_all(symbol):
+    """Every issue-#79 MI symbol must exist and appear in ``__all__``."""
+    assert hasattr(missingly, symbol), f"missingly.{symbol} is missing"
+    assert symbol in missingly.__all__, f"{symbol} is absent from __all__"
+
+
+@pytest.mark.parametrize("symbol", MI_INFERENCE_FUNCTIONS)
+def test_mi_inference_function_is_callable(symbol):
+    """Every issue-#79 MI function must be callable."""
+    assert callable(getattr(missingly, symbol))

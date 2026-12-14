@@ -180,6 +180,46 @@ from missingly.mi_workflow import (
 )
 
 # ---------------------------------------------------------------------------
+# MI inference breadth, MNAR sensitivity, and MI import/export (issue #79)
+# ---------------------------------------------------------------------------
+from missingly._mi_inference import (
+    DDiagnostic,
+    JointWaldResult,
+    MiTInference,
+    PooledModelResult,
+    barnard_rubin_df,
+    composite_imputation_diagnostic,
+    d1_mi_vs_reference,
+    d2_between_variability,
+    d3_imputation_sensitivity,
+    mi_joint_wald_test,
+    mi_t_inference,
+    pool_linear_contrast,
+    pool_model_results,
+    pool_predictions,
+)
+from missingly._mi_sensitivity import (
+    DeltaSensitivityResult,
+    TippingPointResult,
+    apply_pattern_offsets,
+    compute_missingness_patterns,
+    delta_adjust_frame,
+    pattern_mixture_sensitivity,
+    run_delta_sensitivity,
+    tipping_point,
+)
+from missingly._mi_io import (
+    from_long_format,
+    from_wide_format,
+    mi_object_fingerprint,
+    mi_provenance,
+    to_long_format,
+    to_wide_format,
+    validate_mi_roundtrip,
+    verify_mi_provenance,
+)
+
+# ---------------------------------------------------------------------------
 # Comparison
 # ---------------------------------------------------------------------------
 from missingly.compare import (
@@ -312,6 +352,20 @@ __all__ = [
     "pool_scalar_estimates", "pool_linear_regression_results",
     # MI Workflow
     "mi_with", "mi_fit", "pool_linear_models",
+    # MI inference breadth / MNAR sensitivity / MI I/O (issue #79)
+    "barnard_rubin_df", "mi_t_inference", "MiTInference",
+    "mi_joint_wald_test", "JointWaldResult",
+    "pool_model_results", "PooledModelResult",
+    "pool_linear_contrast", "pool_predictions",
+    "d1_mi_vs_reference", "d2_between_variability", "d3_imputation_sensitivity",
+    "DDiagnostic", "composite_imputation_diagnostic",
+    "delta_adjust_frame", "run_delta_sensitivity", "DeltaSensitivityResult",
+    "tipping_point", "TippingPointResult",
+    "compute_missingness_patterns", "apply_pattern_offsets",
+    "pattern_mixture_sensitivity",
+    "to_long_format", "from_long_format", "to_wide_format", "from_wide_format",
+    "validate_mi_roundtrip",
+    "mi_object_fingerprint", "mi_provenance", "verify_mi_provenance",
     # Comparison
     "compare_imputations", "cv_compare_imputations",
     # Report
