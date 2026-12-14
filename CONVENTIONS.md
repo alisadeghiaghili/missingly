@@ -659,6 +659,11 @@ missingly/
 └── templates/           # keep
 ```
 
+> Snapshot as of the A1 milestone (v0.x era). The current module layout —
+> including `mice.py`, `_impute_helpers.py`, and `_model_impute.py` — is
+> documented in
+> [engineering-docs/refactor-decisions-2026-12.md](engineering-docs/refactor-decisions-2026-12.md).
+
 **Files deleted:**
 - `stats.py` ✓
 - `summary.py` ✓

@@ -11,9 +11,9 @@
 <h2 dir="rtl" align="right">۲. نمودار معماری</h2>
 
 <ul dir="rtl" align="right">
-<li>نمودار تعاملی در <a href="diagrams/missingly-architecture.html" dir="ltr">diagrams/missingly-architecture.html</a> ذخیره شده است؛ کاندیدای قابل ویرایش در <code dir="ltr">.archify/architecture-missingly-20261212-142700/candidate.json</code> است.</li>
-<li>این نمودار <bdi dir="rtl">۱۷</bdi> جزء و <bdi dir="rtl">۳۰</bdi> رابطه را در دو ناحیه — «تحلیل و مصورسازی» و «موتور جای‌گذاری» — به‌همراه وابستگی‌های خارجی <bdi dir="ltr">scikit-learn</bdi> و <bdi dir="ltr">matplotlib/seaborn</bdi> (<bdi dir="ltr">+Plotly</bdi>) نشان می‌دهد.</li>
-<li>هر جزء دارچهٔ منبع دارد؛ <bdi dir="rtl">۳۵</bdi> دارچه روی کامیت پین‌شده راستی‌آزمایی شد.</li>
+<li>نمودار تعاملی در <a href="diagrams/missingly-architecture.html" dir="ltr">diagrams/missingly-architecture.html</a> ذخیره شده است؛ کاندیدای قابل ویرایش در <code dir="ltr">.archify/architecture-missingly-20261214-140000/candidate.json</code> است (در <bdi dir="rtl">۲۰۲۶-۱۲-۱۴</bdi> برای تقسیم <code dir="ltr">mice.py</code> / <code dir="ltr">_model_impute.py</code> بازتولید شد و جایگزین کاندیدای <bdi dir="rtl">۲۰۲۶-۱۲-۱۲</bdi> در <code dir="ltr">.archify/architecture-missingly-20261212-142700/candidate.json</code> شده است).</li>
+<li>این نمودار <bdi dir="rtl">۱۹</bdi> جزء و <bdi dir="rtl">۳۱</bdi> رابطه را در دو ناحیه — «تحلیل و مصورسازی» و «موتور جای‌گذاری» — به‌همراه وابستگی‌های خارجی <bdi dir="ltr">scikit-learn</bdi> و <bdi dir="ltr">matplotlib/seaborn</bdi> (<bdi dir="ltr">+Plotly</bdi>) نشان می‌دهد.</li>
+<li>هر جزء دارچهٔ منبع دارد؛ <bdi dir="rtl">۳۹</bdi> دارچه روی کامیت <code dir="ltr">35b3da3</code> راستی‌آزمایی شد.</li>
 <li>کارگاه تحلیل (یافته‌ها، Atlas و تسک‌های AI) در <code dir="ltr">.archify/code-analysis-missingly-20261212-150500/analysis/repo.analysis.html</code> قرار دارد.</li>
 </ul>
 
@@ -23,7 +23,7 @@
 <p dir="rtl" align="right">دستور کامل در فایل کاندیدای ذکرشده حفظ شده است؛ خروجی دوباره روی مسیر نمودار نوشته می‌شود:</p>
 
 <pre dir="ltr"><code>node &lt;archify&gt;/bin/archify.mjs finalize architecture \
-  .archify/architecture-missingly-20261212-142700/candidate.json \
+  .archify/architecture-missingly-20261214-140000/candidate.json \
   engineering-docs/diagrams/missingly-architecture.html \
   --repo-root . --quality showcase --json</code></pre>
 

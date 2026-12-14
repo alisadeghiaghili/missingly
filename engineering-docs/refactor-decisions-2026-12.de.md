@@ -10,9 +10,9 @@
 
 ## 2. Architekturdiagramm
 
-- Das interaktive Diagramm liegt unter [diagrams/missingly-architecture.html](diagrams/missingly-architecture.html); die editierbare Candidate-Datei ist `.archify/architecture-missingly-20261212-142700/candidate.json`.
-- Es zeigt 17 Komponenten und 30 Beziehungen in zwei Regionen — „Analyse & Visualisierung" und „Imputations-Engine" — plus die externen Abhängigkeiten `scikit-learn` und `matplotlib/seaborn` (+Plotly).
-- Jede Komponente trägt Quellverweise; 35 Verweise wurden gegen den gepinnten Commit verifiziert.
+- Das interaktive Diagramm liegt unter [diagrams/missingly-architecture.html](diagrams/missingly-architecture.html); die editierbare Candidate-Datei ist `.archify/architecture-missingly-20261214-140000/candidate.json` (am 2026-12-14 für die Aufteilung in `mice.py` / `_model_impute.py` neu erzeugt; sie ersetzt die Candidate-Datei vom 2026-12-12 unter `.archify/architecture-missingly-20261212-142700/candidate.json`).
+- Es zeigt 19 Komponenten und 31 Beziehungen in zwei Regionen — „Analyse & Visualisierung" und „Imputations-Engine" — plus die externen Abhängigkeiten `scikit-learn` und `matplotlib/seaborn` (+Plotly).
+- Jede Komponente trägt Quellverweise; 39 Verweise wurden gegen Commit `35b3da3` verifiziert.
 - Die Analyse-Workbench (Befunde, Atlas, AI-Aufgaben) liegt unter `.archify/code-analysis-missingly-20261212-150500/analysis/repo.analysis.html`.
 
 <details>
@@ -22,7 +22,7 @@ Der vollständige Befehl ist bei der Candidate-Datei erhalten; die Ausgabe wird 
 
 ```bash
 node <archify>/bin/archify.mjs finalize architecture \
-  .archify/architecture-missingly-20261212-142700/candidate.json \
+  .archify/architecture-missingly-20261214-140000/candidate.json \
   engineering-docs/diagrams/missingly-architecture.html \
   --repo-root . --quality showcase --json
 ```

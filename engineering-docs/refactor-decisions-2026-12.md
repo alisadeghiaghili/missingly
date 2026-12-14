@@ -10,9 +10,9 @@
 
 ## 2. Architecture diagram
 
-- The interactive diagram is stored at [diagrams/missingly-architecture.html](diagrams/missingly-architecture.html); the editable candidate lives at `.archify/architecture-missingly-20261212-142700/candidate.json`.
-- It shows 17 components and 30 relationships in two regions — "Analysis & visualisation" and "Imputation engine" — plus the external `scikit-learn` and `matplotlib/seaborn` (+Plotly) dependencies.
-- Every component carries source references; 35 references were verified against the pinned commit.
+- The interactive diagram is stored at [diagrams/missingly-architecture.html](diagrams/missingly-architecture.html); the editable candidate lives at `.archify/architecture-missingly-20261214-140000/candidate.json` (regenerated 2026-12-14 for the `mice.py` / `_model_impute.py` split; it supersedes the 2026-12-12 candidate at `.archify/architecture-missingly-20261212-142700/candidate.json`).
+- It shows 19 components and 31 relationships in two regions — "Analysis & visualisation" and "Imputation engine" — plus the external `scikit-learn` and `matplotlib/seaborn` (+Plotly) dependencies.
+- Every component carries source references; 39 references were verified against commit `35b3da3`.
 - The analysis workbench (findings, Atlas, AI tasks) is at `.archify/code-analysis-missingly-20261212-150500/analysis/repo.analysis.html`.
 
 <details>
@@ -22,7 +22,7 @@ The full command is preserved with the candidate file; the output is rewritten t
 
 ```bash
 node <archify>/bin/archify.mjs finalize architecture \
-  .archify/architecture-missingly-20261212-142700/candidate.json \
+  .archify/architecture-missingly-20261214-140000/candidate.json \
   engineering-docs/diagrams/missingly-architecture.html \
   --repo-root . --quality showcase --json
 ```
