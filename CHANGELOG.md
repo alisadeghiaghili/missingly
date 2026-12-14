@@ -7,6 +7,96 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `missingly.impute_fcs` — a fully conditional specification (FCS)
+  multiple-imputation engine (issue #71, successor to #44) with explicit
+  per-target-type conditional-model contracts: Bayesian-ridge posterior
+  draws (numeric), statsmodels logistic regression (binary), multinomial
+  logit (unordered), proportional-odds `OrderedModel` (ordinal), and
+  Type-1 shared-draw predictive mean matching (reusing the `impute_pmm`
+  kernel). Visit-sequence/predictor-matrix/bounds/where-mask execution
+  controls with `impute_mice`-identical validation, expected-value-based
+  convergence diagnostics with non-convergence warnings, `SeedSequence.spawn`
+  chain seeding, Rubin-compatible `n_imputations` output, and a typed
+  `return_result` contract. Validated by seeded conditional-model recovery
+  tests and MCAR/MAR simulation studies (binary proportion bias +0.039 vs
+  +0.227 for the `impute_mice` approximation). `impute_mice` and the golden
+  matrix are unchanged. R `mice` cross-tool parity is **not** claimed:
+  fixture scaffolding (`tests/fixtures/fcs_r_cross_tool/`) awaits R
+  execution. Docs: `docs/source/fcs_engine.rst`.
+- MI inference breadth and MNAR sensitivity workflows (issue #79):
+  Barnard-Rubin/Rubin small-sample df and t-inference
+  (`barnard_rubin_df`, `mi_t_inference`), a joint Wald test
+  (`mi_joint_wald_test`), D1/D2/D3-style imputation diagnostics
+  (`d1_mi_vs_reference`, `d2_between_variability`,
+  `d3_imputation_sensitivity`, `composite_imputation_diagnostic`), a typed
+  per-family pooling protocol (`pool_model_results`/`PooledModelResult`;
+  `FAMILY_POOLING_VALIDITY` in `missingly._mi_inference`), covariance-aware
+  contrast/prediction pooling (`pool_linear_contrast`, `pool_predictions`),
+  MNAR delta/tipping-point/pattern-mixture sensitivity
+  (`missingly._mi_sensitivity`), and MI long/wide import-export with
+  round-trip validation + provenance replay (`missingly._mi_io`).
+  Cross-tool fixtures are scaffolded but PENDING (no reference tool
+  locally); no parity claim is made.
+- `missingly.i18n` with a `Translator` backed by JSON message catalogs
+  (`missingly/locales/{en,fa,de}.json`), shipping as package data (issue
+  #83). The HTML report is now localizable via
+  `create_report(..., language="fa" | "de")`, with English fallback for
+  missing keys, a stable `UnsupportedLocaleError` for unknown locales,
+  Persian RTL layout, localized severity badges and MCAR interpretation
+  prose, and a global-state-free, thread-safe design. New docs page:
+  *Localization (i18n)*.
+- Independently verified scikit-learn estimator compliance for
+  `MissinglyImputer` (issue #78): `tests/test_sklearn_compliance.py` runs
+  the official scikit-learn estimator checks (with a self-auditing,
+  individually justified exclusion list for the DataFrame-only input
+  contract) plus clone/pickle/GridSearchCV/feature-names/no-leakage/
+  container-rejection tests; fixed the mixin order (`TransformerMixin`
+  before `BaseEstimator`, required by scikit-learn >=1.6 checks), added
+  `n_features_in_`, implemented the `get_feature_names_out(input_features=...)`
+  protocol, and made sparse/polars/pyarrow/NumPy rejection errors actionable
+  (type name + conversion hint). New `sklearn-compliance` CI workflow
+  (Python 3.11–3.13) and `docs/source/sklearn_compliance.rst` documenting
+  the contract and exclusions. `set_output` output configs are honored;
+  metadata routing remains an explicit non-goal.
+- A bundled, licensed RTL font asset (Vazirmatn Regular 33.003, SIL OFL
+  1.1) with deterministic local-only font discovery (no network, no
+  user-cache writes), bundled-font-first resolution for reproducible
+  Persian/Arabic rendering, graceful fallback warnings when no compatible
+  font exists, RTL visual-regression tests (PNG pixel references +
+  structural/no-tofu/accessibility assertions) in
+  `tests/test_rtl_visual_regression.py`, wheel/sdist packaging proofs for
+  the font and its license, and a new *RTL / Persian rendering* docs page
+  (issue #84).
+- Measured scale adapters (issue #61): `missingly.polars_adapter` gained
+  capability-based discovery (`polars_capabilities()`, `POLARS_ADAPTERS`)
+  and lazy-preserving one-pass summary adapters (`polars_missing_patterns`,
+  `polars_miss_case`, `polars_complete_cases`, `polars_shadow_wide`) with
+  pandas-parity fixtures and memory-budget tests; new
+  `missingly.arrow_adapter.arrow_missing_summary` mirrors the summary on
+  pyarrow tables. Added scale-adapters ADR (W-47,
+  `engineering-docs/adr/W-47-scale-adapters.md`) scoping the future PySpark
+  summary tier, plus retained 1M-row benchmark evidence under
+  `engineering-docs/benchmarks/`.
+- The optional PySpark distributed summary tier (issue #127, ADR W-47
+  §7): `pip install missingly[pyspark]` adds `pyspark>=3.5,<4` and
+  `missingly.pyspark_adapter` with four one-pass summary adapters mirroring
+  the Polars surface (`pyspark_missing_summary`, `pyspark_miss_case`,
+  `pyspark_missing_patterns`, `pyspark_complete_cases`), a static capability
+  registry (`pyspark_capabilities()`), and a lazy local-mode session helper
+  with an explicit shutdown contract; pandas/foreign frames are rejected,
+  never converted. Imputation, Dask, visualisation and write-back remain
+  out of scope; the T2 benchmark artifact is pending its first measured run
+  (`.github/workflows/spark.yml` is the execution venue).
+- Executable quality gates (issue #60): a numpydoc docstring gate for the
+  public API (`tests/test_docstring_gates.py`, CI quality job) and a
+  non-decreasing coverage ratchet (`tools/coverage_ratchet.py` +
+  `tools/coverage_baseline.json`, CI test job); all surfaced docstring
+  violations fixed (Examples/Parameters/Returns sections, numpydoc section
+  order) across the public modules; documented quality commands and
+  baseline-refresh procedures in CONTRIBUTING.md/TESTING.md/CONVENTIONS.md.
+
 ### Removed
 
 - The legacy `data_quality_toolkit` forwarding shims are removed (issue #81):
