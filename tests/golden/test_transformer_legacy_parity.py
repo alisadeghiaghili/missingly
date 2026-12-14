@@ -4,6 +4,16 @@ Written before the dtype handling of ``MissinglyImputer`` changed.  The frozen
 pre-change implementation in :mod:`tests.golden.legacy_transformer` is the
 reference, so the comparison holds on every software stack without recorded
 values.
+
+Exception — ``pmm``: the donor pool of the transformer PMM path was given a
+canonical order (distance ascending, then donor index) in issue #125, because
+NumPy's ``argpartition`` output order is an implementation detail that made
+seeded output stack-dependent.  The frozen oracle still encodes the old
+argpartition-order algorithm, so exact parity no longer holds for that one
+strategy; the new behaviour is pinned by the characterisation tests at the
+bottom of this file and by the re-recorded ``pmm`` entry of
+``impute_float64_golden.json``.  Every other strategy keeps its full parity
+coverage.
 """
 
 from __future__ import annotations
@@ -32,6 +42,12 @@ STRATEGY_PARAMS: Dict[str, dict] = {
     "gb": {"random_state": 4, "estimator_kwargs": {"n_estimators": 8}},
     "hotdeck": {"random_state": 5},
 }
+
+# Strategies still expected to match the frozen pre-change implementation.
+# ``pmm`` is excluded: its donor-pool ordering was deliberately changed in
+# issue #125 (canonical (distance, index) order replaces argpartition order);
+# see the module docstring and ``TestPmmCanonicalOrderReplacement`` below.
+_PARITY_STRATEGIES = sorted(k for k in STRATEGY_PARAMS if k != "pmm")
 
 
 def _frame(rows: int, seed: int, *, with_category: bool) -> pd.DataFrame:
@@ -71,7 +87,7 @@ def _pair(strategy: str) -> tuple:
     )
 
 
-@pytest.mark.parametrize("strategy", sorted(STRATEGY_PARAMS))
+@pytest.mark.parametrize("strategy", _PARITY_STRATEGIES)
 def test_fit_transform_matches_pre_change_output(strategy: str, frames: tuple) -> None:
     train, _ = frames
     current, legacy = _pair(strategy)
@@ -80,7 +96,7 @@ def test_fit_transform_matches_pre_change_output(strategy: str, frames: tuple) -
     )
 
 
-@pytest.mark.parametrize("strategy", sorted(STRATEGY_PARAMS))
+@pytest.mark.parametrize("strategy", _PARITY_STRATEGIES)
 def test_transform_of_unseen_rows_matches_pre_change_output(
     strategy: str, frames: tuple
 ) -> None:
@@ -93,7 +109,7 @@ def test_transform_of_unseen_rows_matches_pre_change_output(
     )
 
 
-@pytest.mark.parametrize("strategy", sorted(STRATEGY_PARAMS))
+@pytest.mark.parametrize("strategy", _PARITY_STRATEGIES)
 def test_complete_input_matches_pre_change_output(strategy: str, frames: tuple) -> None:
     train, _ = frames
     complete = train.copy()
@@ -111,7 +127,7 @@ def test_complete_input_matches_pre_change_output(strategy: str, frames: tuple) 
     )
 
 
-@pytest.mark.parametrize("strategy", sorted(STRATEGY_PARAMS))
+@pytest.mark.parametrize("strategy", _PARITY_STRATEGIES)
 def test_numeric_only_input_matches_pre_change_output(
     strategy: str, frames: tuple
 ) -> None:
@@ -126,7 +142,7 @@ def test_numeric_only_input_matches_pre_change_output(
     )
 
 
-@pytest.mark.parametrize("strategy", sorted(STRATEGY_PARAMS))
+@pytest.mark.parametrize("strategy", _PARITY_STRATEGIES)
 def test_single_all_missing_categorical_row_matches_pre_change_output(
     strategy: str, frames: tuple
 ) -> None:
@@ -139,3 +155,52 @@ def test_single_all_missing_categorical_row_matches_pre_change_output(
         legacy.fit(train).transform(row),
         check_exact=True,
     )
+
+
+# ---------------------------------------------------------------------------
+# Replacement characterisation for the deliberately changed PMM path (#125)
+# ---------------------------------------------------------------------------
+
+
+class TestPmmCanonicalOrderReplacement:
+    """Pinned behaviour of the transformer PMM path after the canonical
+    donor-pool ordering change of issue #125.  These replace the exact
+    parity-with-frozen-oracle coverage that the old argpartition-order
+    algorithm provided for ``strategy='pmm'``."""
+
+    def test_seeded_fit_transform_is_repeatable(self, frames: tuple) -> None:
+        train, _ = frames
+        first = MissinglyImputer(strategy="pmm", random_state=2).fit_transform(train)
+        second = MissinglyImputer(strategy="pmm", random_state=2).fit_transform(train)
+        pd.testing.assert_frame_equal(first, second, check_exact=True)
+
+    def test_imputed_values_come_from_training_donors(self, frames: tuple) -> None:
+        train, test = frames
+        imputer = MissinglyImputer(strategy="pmm", random_state=2)
+        imputer.fit(train)
+        result = imputer.transform(test)
+        for column in imputer.numeric_cols_:
+            observed = train[column].dropna()
+            missing = test[column].isna()
+            if observed.empty or not missing.any():
+                continue
+            filled = set(result.loc[missing, column].tolist())
+            assert filled.issubset(set(observed.tolist()))
+
+    def test_swapping_equal_value_donors_never_changes_output(self) -> None:
+        """Donors with tied target values are exchangeable: the imputed
+        value must not depend on which of them the seeded draw lands on."""
+        train = pd.DataFrame(
+            {"x": [1.0, 2.0, 2.0, 3.0, 4.0], "y": [10.0, 50.0, 50.0, 30.0, 40.0]}
+        )
+        test = pd.DataFrame({"x": [2.5], "y": [np.nan]})
+        baseline = (
+            MissinglyImputer(strategy="pmm", random_state=0).fit(train).transform(test)
+        )
+        swapped = train.iloc[[0, 2, 1, 3, 4]].reset_index(drop=True)
+        result = (
+            MissinglyImputer(strategy="pmm", random_state=0)
+            .fit(swapped)
+            .transform(test)
+        )
+        pd.testing.assert_frame_equal(result, baseline)

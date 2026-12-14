@@ -1,0 +1,39 @@
+name: sklearn-compliance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  compliance:
+    name: sklearn estimator compliance (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # polars + pyarrow so the container-rejection contract is exercised
+          # (not skipped) in CI. scikit-learn is pinned to the minor series the
+          # self-auditing exclusion list was validated against (1.7.2), so a
+          # future sklearn release cannot silently drift the check set; the
+          # suite fails loudly with pointers when the pinned set changes.
+          pip install -e '.[test,polars,pyarrow]' 'scikit-learn>=1.7,<1.8'
+
+      - name: Run sklearn estimator compliance tests
+        run: python -m pytest tests/test_sklearn_compliance.py -q -p no:cacheprovider

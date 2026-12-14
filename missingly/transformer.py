@@ -102,8 +102,17 @@ from .exceptions import InsufficientDataError, UnsupportedDtypeError
 
 _VALID_STRATEGIES = frozenset(
     {
-        "mean", "median", "mode", "knn", "mice", "rf", "gb", "pmm",
-        "logreg", "polyreg", "polr",
+        "mean",
+        "median",
+        "mode",
+        "knn",
+        "mice",
+        "rf",
+        "gb",
+        "pmm",
+        "logreg",
+        "polyreg",
+        "polr",
         "hotdeck",
     }
 )
@@ -119,6 +128,52 @@ _ROUNDING_STRATEGIES = frozenset({"knn", "mice", "pmm", "rf", "gb"})
 _NOT_FITTED_REASON = (
     "the column had no missing value at fit time, so no model was trained for it"
 )
+
+
+def _container_error(container: object) -> TypeError:
+    """Build an actionable ``TypeError`` for a non-pandas input container.
+
+    The message always names the offending type; for the containers
+    missingly knows about (polars, pyarrow, scipy.sparse, NumPy) it also
+    tells the caller the conversion to apply before ``fit`` / ``transform``.
+
+    Parameters
+    ----------
+    container : object
+        The input that is not a :class:`pandas.DataFrame`.
+
+    Returns
+    -------
+    TypeError
+        Ready-to-raise error describing the container and its conversion.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> message = str(_container_error(np.zeros(2)))
+    >>> message.startswith("MissinglyImputer expects a pandas DataFrame")
+    True
+    >>> "numpy.ndarray" in message and "pandas.DataFrame" in message
+    True
+    """
+    cls = type(container)
+    type_name = f"{cls.__module__}.{cls.__qualname__}"
+    root_module = cls.__module__.split(".", 1)[0]
+    message = f"MissinglyImputer expects a pandas DataFrame; got {type_name}"
+    if root_module in ("polars", "pyarrow"):
+        message += (
+            "; convert it with X.to_pandas() before calling fit or transform"
+        )
+    elif root_module == "scipy" or "sparse" in cls.__module__.split("."):
+        message += (
+            "; convert it with X.toarray() and wrap the result in a "
+            "pandas.DataFrame before calling fit or transform"
+        )
+    else:
+        message += (
+            "; wrap it in a pandas.DataFrame before calling fit or transform"
+        )
+    return TypeError(message)
 
 
 def _split_opaque_columns(
@@ -145,7 +200,7 @@ def _split_opaque_columns(
     return kinds, opaque
 
 
-class MissinglyImputer(BaseEstimator, TransformerMixin):
+class MissinglyImputer(TransformerMixin, BaseEstimator):
     """Sklearn-compatible imputation transformer.
 
     Wraps all missingly imputation strategies in a standard
@@ -207,9 +262,11 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
 
     Notes
     -----
-    ``MissinglyImputer`` accepts pandas DataFrames only. Array and sparse
-    containers are rejected so column names, dtypes, and train/transform schema
-    checks remain explicit. DataFrame column labels must be unique.
+    ``MissinglyImputer`` accepts pandas DataFrames only.  NumPy arrays,
+    scipy.sparse matrices, polars frames and pyarrow tables are rejected
+    with an actionable ``TypeError`` that names the container and the
+    conversion to apply, so column names, dtypes, and train/transform schema
+    checks remain explicit.  DataFrame column labels must be unique.
 
     **Dtype handling.** The kind of every column is decided once, at ``fit``
     time, by the dtype layer shared with :mod:`missingly.impute`:
@@ -312,8 +369,7 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
         """
         if strategy not in _VALID_STRATEGIES:
             raise ValueError(
-                f"strategy must be one of {sorted(_VALID_STRATEGIES)}; "
-                f"got {strategy!r}"
+                f"strategy must be one of {sorted(_VALID_STRATEGIES)}; got {strategy!r}"
             )
 
     def set_params(self, **params: object) -> "MissinglyImputer":
@@ -705,13 +761,12 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
         False
         """
         if not isinstance(X, pd.DataFrame):
-            raise TypeError(
-                f"MissinglyImputer expects a pandas DataFrame; got {type(X)}"
-            )
+            raise _container_error(X)
         self._require_unique_columns(X, operation="fit")
         X = self._normalize(X)
 
         self.feature_names_in_: List[str] = X.columns.tolist()
+        self.n_features_in_: int = X.shape[1]
         self._learn_schema(X)
         self.imputer_ = None
         self.encoder_: Optional[OrdinalEncoder] = None
@@ -982,12 +1037,11 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
         2.0
         """
         from sklearn.utils.validation import check_is_fitted
+
         check_is_fitted(self)
 
         if not isinstance(X, pd.DataFrame):
-            raise TypeError(
-                f"MissinglyImputer expects a pandas DataFrame; got {type(X)}"
-            )
+            raise _container_error(X)
         self._require_unique_columns(X, operation="transform")
 
         missing_cols = set(self.feature_names_in_) - set(X.columns)
@@ -1347,7 +1401,9 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
                 )
                 continue
 
-            X_train = train_df.loc[train_obs_mask, feature_cols].values.astype(np.float64)
+            X_train = train_df.loc[train_obs_mask, feature_cols].values.astype(
+                np.float64
+            )
             y_train = train_df.loc[train_obs_mask, col].values.astype(np.float64)
             X_miss = result.loc[missing_mask, feature_cols].values.astype(np.float64)
 
@@ -1360,6 +1416,13 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
             k = min(n_nearest_donors, len(y_train))
             distances = np.abs(y_train[np.newaxis, :] - y_pred[:, np.newaxis])
             donor_idx = np.argpartition(distances, k - 1, axis=1)[:, :k]
+            # Canonical donor order (distance ascending, then donor index)
+            # so the seeded draw is stack-invariant; ``argpartition`` alone
+            # leaves an implementation-defined order (issue #125 root cause).
+            top_dists = np.take_along_axis(distances, donor_idx, axis=1)
+            donor_idx = np.take_along_axis(
+                donor_idx, np.lexsort((donor_idx, top_dists), axis=1), axis=1
+            )
             rand_col = rng.integers(0, k, size=len(y_pred))
             chosen_idx = donor_idx[np.arange(len(y_pred)), rand_col]
             imputed_vals = y_train[chosen_idx]
@@ -1379,13 +1442,27 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
     # sklearn API utilities
     # ------------------------------------------------------------------
 
-    def get_feature_names_out(self) -> np.ndarray:
+    def get_feature_names_out(
+        self, input_features: list[Any] | None = None
+    ) -> np.ndarray:
         """Return fit-time feature names in scikit-learn's array format.
+
+        Parameters
+        ----------
+        input_features : list, optional
+            Feature names the caller expects.  When given, they must match
+            the fit-time names element-wise, as required by the scikit-learn
+            ``get_feature_names_out`` protocol used by ``Pipeline``.
 
         Returns
         -------
         numpy.ndarray
-            One-dimensional array of feature names in their fit-time order.
+            One-dimensional object array of feature names in fit-time order.
+
+        Raises
+        ------
+        ValueError
+            If ``input_features`` does not match the fit-time feature names.
 
         Examples
         --------
@@ -1396,4 +1473,15 @@ class MissinglyImputer(BaseEstimator, TransformerMixin):
         >>> names.tolist()
         ['score']
         """
+        if input_features is not None:
+            expected = np.asarray(self.feature_names_in_, dtype=object)
+            given = np.asarray(input_features, dtype=object)
+            if given.shape != expected.shape or not np.array_equal(
+                given, expected
+            ):
+                raise ValueError(
+                    "get_feature_names_out: input_features does not match "
+                    f"the fit-time feature names; expected {expected.tolist()}, "
+                    f"got {given.tolist()}"
+                )
         return np.asarray(self.feature_names_in_, dtype=object)
