@@ -324,3 +324,50 @@ def test_sdist_does_not_ship_a_partial_test_tree(
     """A tests/ tree without conftest and fixtures cannot run, so none ships."""
     names = _sdist_names(built_distributions["sdist"])
     assert not [n for n in names if "/tests/" in n or n.endswith("/tests")]
+
+
+# ---------------------------------------------------------------------------
+# Bundled RTL font asset (GitHub issue #84)
+# ---------------------------------------------------------------------------
+
+_FONT_WHEEL_PREFIX = "missingly/fonts/"
+_FONT_ASSET = "Vazirmatn-Regular.ttf"
+
+
+def test_wheel_and_sdist_contain_bundled_rtl_font_and_license(
+    built_distributions: dict[str, Path],
+) -> None:
+    """The Vazirmatn asset and its OFL licence text must ship in both dists.
+
+    The SIL OFL requires the copyright notice and licence text to accompany
+    any redistribution of the font, so the wheel and sdist are contract-bound
+    to carry ``Vazirmatn-Regular.ttf``, ``OFL.txt`` and ``AUTHORS.txt``.
+    """
+    wheel = _wheel_names(built_distributions["wheel"])
+    sdist = _sdist_names(built_distributions["sdist"])
+
+    assert f"{_FONT_WHEEL_PREFIX}{_FONT_ASSET}" in wheel
+    assert f"{_FONT_WHEEL_PREFIX}OFL.txt" in wheel
+    assert f"{_FONT_WHEEL_PREFIX}AUTHORS.txt" in wheel
+
+    assert any(
+        n.endswith(f"/{_FONT_WHEEL_PREFIX}{_FONT_ASSET}") for n in sdist
+    )
+    assert any(n.endswith(f"/{_FONT_WHEEL_PREFIX}OFL.txt") for n in sdist)
+    assert any(n.endswith(f"/{_FONT_WHEEL_PREFIX}AUTHORS.txt") for n in sdist)
+
+
+def test_bundled_font_asset_in_source_tree_is_a_valid_font() -> None:
+    """The vendored asset must be a genuine TrueType/OpenType file."""
+    from missingly.visualisation import _fonts  # noqa: PLC0415
+
+    path = _fonts.find_bundled_font()
+    assert path is not None, "bundled Vazirmatn asset missing from source tree"
+    assert path.read_bytes()[:4] in (b"\x00\x01\x00\x00", b"OTTO")
+
+
+def test_notice_records_the_bundled_font_licence() -> None:
+    """NOTICE must carry the OFL attribution for the bundled font."""
+    text = (REPOSITORY_ROOT / "NOTICE").read_text(encoding="utf-8")
+    assert "Vazirmatn" in text
+    assert "SIL Open Font License" in text

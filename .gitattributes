@@ -9,6 +9,7 @@
 *.pdf binary
 *.png binary
 *.svg binary
+*.ttf binary
 
 # Windows command files require CRLF for cmd.exe compatibility.
 *.bat text eol=crlf

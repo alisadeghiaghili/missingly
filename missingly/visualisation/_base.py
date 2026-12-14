@@ -34,6 +34,8 @@ import matplotlib as mpl
 import matplotlib.font_manager as fm
 import pandas as pd
 
+from missingly.visualisation import _fonts
+
 _logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -102,12 +104,11 @@ _RTL_WARNED = _RTL_FONT_WARNED  # type: ignore[assignment]  # kept in sync via p
 # Packaged Vazirmatn font asset
 # ---------------------------------------------------------------------------
 
-_VAZIRMATN_FILENAME = "Vazirmatn-Regular.ttf"
-_BUNDLED_VAZIRMATN_PATH = (
-    Path(__file__).resolve().parent / "assets" / _VAZIRMATN_FILENAME
-)
-_TTF_MAGIC = b"\x00\x01\x00\x00"
-_OTF_MAGIC = b"OTTO"
+# Canonical discovery lives in :mod:`missingly.visualisation._fonts`
+# (deterministic, local-only, no user-cache writes).  The module-level path
+# is kept as a patchable seam for tests.
+_VAZIRMATN_FILENAME = _fonts.FONT_FILENAME
+_BUNDLED_VAZIRMATN_PATH = _fonts.bundled_font_path()
 
 
 def _ensure_vazirmatn() -> Path | None:
@@ -135,14 +136,7 @@ def _ensure_vazirmatn() -> Path | None:
     True
     """
     font_path = _BUNDLED_VAZIRMATN_PATH
-    if not font_path.is_file():
-        return None
-    try:
-        with font_path.open("rb") as font_stream:
-            header = font_stream.read(4)
-    except OSError:
-        return None
-    if header not in (_TTF_MAGIC, _OTF_MAGIC):
+    if not _fonts.is_valid_font_file(font_path):
         return None
     return font_path
 
@@ -224,23 +218,23 @@ def _apply_rtl_font(
         _RTL_FONT_REGISTERED = None
 
     if _RTL_FONT_REGISTERED is None:
-        _RTL_FONT_REGISTERED = _find_rtl_font()
-
-    if _RTL_FONT_REGISTERED is None:
-        # A package build may include Vazirmatn; never fetch it at render time.
         font_path = _ensure_vazirmatn()
         if font_path is not None:
             _register_font(font_path)
-            _RTL_FONT_REGISTERED = _find_rtl_font()
+        # Prefer the bundled asset (deterministic across hosts, issue #84);
+        # fall back to whatever RTL-capable font the host provides.  Never
+        # fetch a font at render time.
+        _RTL_FONT_REGISTERED = _find_rtl_font()
 
     if _RTL_FONT_REGISTERED is None:
         if not _RTL_WARNED:
             import warnings
             warnings.warn(
-                "No RTL-capable font found in matplotlib's font list.  "
-                "Persian/Arabic labels may render as boxes.  Install "
-                "'Vazirmatn' (pip install missingly[rtl]) or another "
-                "Arabic-capable font.",
+                "No RTL-capable font found.  The bundled Vazirmatn asset "
+                "was unavailable and no RTL-capable font is registered with "
+                "matplotlib, so Persian/Arabic labels may render as boxes.  "
+                "Install shaping support with pip install missingly[rtl] "
+                "and/or provide an Arabic-capable system font.",
                 UserWarning,
                 stacklevel=3,
             )
@@ -471,10 +465,8 @@ def _nullity(
     Examples
     --------
     >>> import pandas as pd, numpy as np
-    >>> _nullity(pd.DataFrame({"a": [1, np.nan]}))
-       a
-    0  False
-    1  True
+    >>> _nullity(pd.DataFrame({"a": [1, np.nan]}))["a"].tolist()
+    [False, True]
     """
     null_mask = df.isnull()
 
