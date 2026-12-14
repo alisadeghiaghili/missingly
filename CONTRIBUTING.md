@@ -160,8 +160,9 @@ Rules:
   `scikit-learn`, `statsmodels` and `jinja2`; `upsetplot`, Plotly, RTL support
   and Polars are optional extras. Do not add a dependency without prior
   discussion in an issue.
-- Core code never imports `data_quality_toolkit`. The deprecated forwarding
-  shims are the only call-time exception and are tracked for removal.
+- Core code never imports `data_quality_toolkit` — not at import time and not
+  at call time. The former forwarding shims were removed in the v2 line
+  (issue #81); `tests/test_import_side_effects.py` pins the boundary.
 
 ### Quality gate
 

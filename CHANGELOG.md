@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The legacy `data_quality_toolkit` forwarding shims are removed (issue #81):
+  `clean_names`, `remove_empty`, `coalesce_columns`
+  (`missingly.manipulation`); `memory_usage_mb`, `optimize_dtypes`,
+  `chunk_apply` — the entire `missingly.performance` module is deleted; and
+  `hotelling_test` (`missingly.stats_extra`). The `df.miss` accessor wrappers
+  `clean_names`, `remove_empty` and `coalesce_columns` are removed with them.
+  All were deprecated since v0.2.0, always emitted `FutureWarning`, and were
+  never part of the frozen `__all__` surface. No missingly runtime path
+  imports `data_quality_toolkit` any more — enforced by tests; replacements
+  live in the sister package (migration guide:
+  `docs/source/migration_v2.rst`).
+
 ### Fixed
 
 - Predictive mean matching (`impute_pmm` and the

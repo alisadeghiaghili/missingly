@@ -2,14 +2,17 @@
 
 Covers add_any_miss_var and bind_shadow_matrix (new functions),
 plus smoke tests for the existing replace_with_na / replace_with_na_all.
+Pins the deliberate v2 removal of the DQT forwarding shims (issue #81).
 """
 
 from __future__ import annotations
 
+import missingly
 import numpy as np
 import pandas as pd
 import pytest
 
+from missingly import manipulation
 from missingly.manipulation import (
     add_any_miss_var,
     bind_shadow_matrix,
@@ -254,3 +257,21 @@ def test_importable_from_top_level():
     assert callable(missingly.bind_shadow_matrix)
     assert callable(missingly.replace_with_na)
     assert callable(missingly.replace_with_na_all)
+
+
+# ---------------------------------------------------------------------------
+# Removed DQT forwarding shims (#81) — pinned absence
+# ---------------------------------------------------------------------------
+
+def test_dqt_forwarding_shims_are_removed():
+    """clean_names / remove_empty / coalesce_columns moved to DQT and are gone.
+
+    A clean removal means the names simply disappear; the supported
+    replacements live in ``data_quality_toolkit.cleaning``.
+    """
+    for name in ("clean_names", "remove_empty", "coalesce_columns"):
+        assert not hasattr(manipulation, name), (
+            f"missingly.manipulation.{name} was removed in the v2 line "
+            f"(issue #81); use data_quality_toolkit.cleaning.{name} instead"
+        )
+        assert not hasattr(missingly, name)

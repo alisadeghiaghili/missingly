@@ -20,7 +20,7 @@ are permanently skipped.
    strategies, impossible constraints, and non-convergence fail explicitly or return a
    documented diagnostic state.
 5. **API and ecosystem contracts** — the pandas accessor, sklearn transformer, static
-   and interactive plots, HTML report, and optional DQT bridge agree with the core API.
+   and interactive plots, and HTML report agree with the core API.
 6. **Cross-tool benchmarks** — parity claims require frozen data, a licensed source,
    checksum, exact competitor version, expected estimate and uncertainty, and justified
    absolute and relative tolerances.

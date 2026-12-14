@@ -3,10 +3,12 @@
 Checks:
 - All v1 surface symbols exist in the missingly namespace and are callable.
 - Legacy / experimental functions emit FutureWarning when called.
+- The DQT forwarding shims removed in the v2 line (issue #81) are gone.
 """
 
 from __future__ import annotations
 
+import importlib
 import warnings
 from pathlib import Path
 
@@ -138,9 +140,8 @@ def test_miss_accessor_summary(simple_df):
 LEGACY_SYMBOLS = [
     "simulate_mcar", "simulate_mar", "simulate_mnar", "simulate_mixed",
     "gap_table", "vis_gap_lengths",
-    "clean_names", "remove_empty", "coalesce_columns", "miss_as_feature",
-    "chunk_apply", "memory_usage_mb", "optimize_dtypes",
-    "hotelling_test", "pattern_monotone_test", "missing_correlation_matrix",
+    "miss_as_feature",
+    "pattern_monotone_test", "missing_correlation_matrix",
 ]
 
 
@@ -149,6 +150,53 @@ def test_legacy_symbol_exists(sym):
     """Legacy symbols must still exist in the namespace."""
     assert hasattr(missingly, sym), f"missingly.{sym} is missing"
     assert callable(getattr(missingly, sym))
+
+
+# ---------------------------------------------------------------------------
+# Removed DQT forwarding shims (issue #81) — pinned absence
+# ---------------------------------------------------------------------------
+
+REMOVED_DQT_SHIMS = [
+    "clean_names", "remove_empty", "coalesce_columns",
+    "memory_usage_mb", "optimize_dtypes", "chunk_apply",
+    "hotelling_test",
+]
+
+
+@pytest.mark.parametrize("sym", REMOVED_DQT_SHIMS)
+def test_removed_dqt_shim_absent_from_namespace(sym):
+    """The v2 removal of the DQT forwarding shims (#81) is deliberate.
+
+    A clean removal means the name simply disappears; the supported
+    replacements live in the sister package ``data_quality_toolkit``,
+    which ``missingly`` must never import.
+    """
+    assert not hasattr(missingly, sym), (
+        f"missingly.{sym} was removed in the v2 line (issue #81); use the "
+        f"data_quality_toolkit equivalent instead"
+    )
+    assert sym not in missingly.__all__
+
+
+@pytest.mark.parametrize(
+    ("module_name", "attr"),
+    [
+        ("missingly.manipulation", "clean_names"),
+        ("missingly.manipulation", "remove_empty"),
+        ("missingly.manipulation", "coalesce_columns"),
+        ("missingly.stats_extra", "hotelling_test"),
+    ],
+)
+def test_removed_dqt_shim_absent_from_source_module(module_name, attr):
+    """The forwarding shims are gone from their defining modules too."""
+    module = importlib.import_module(module_name)
+    assert not hasattr(module, attr)
+
+
+def test_removed_performance_module_absent():
+    """``missingly.performance`` held only DQT forwarders; it is deleted."""
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("missingly.performance")
 
 
 def test_simulate_mcar_works():
@@ -205,13 +253,8 @@ def test_legacy_alias_emits_single_future_warning():
 # Backward-compat aliases (private — not in __all__)
 # ---------------------------------------------------------------------------
 
-def test_test_hotelling_alias_exists():
-    """test_hotelling is a private alias for hotelling_test."""
-    from missingly import _test_hotelling
-    assert _test_hotelling is missingly.hotelling_test
-
-
 def test_test_pattern_monotone_alias_exists():
     """test_pattern_monotone is a private alias for pattern_monotone_test."""
     from missingly import _test_pattern_monotone
     assert _test_pattern_monotone is missingly.pattern_monotone_test
+

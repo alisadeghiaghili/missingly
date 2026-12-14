@@ -1,5 +1,11 @@
 """Data manipulation utilities for missing data workflows.
 
+The former ``clean_names``, ``remove_empty`` and ``coalesce_columns``
+forwarding shims were removed in the v2 line (issue #81): general-purpose
+data cleaning lives in the sister package ``data_quality_toolkit``, which
+``missingly`` never imports.  See the migration notes in the documentation
+for replacement recipes.
+
 Compatibility
 -------------
 Compatible with Python 3.9+.
@@ -7,7 +13,6 @@ Compatible with Python 3.9+.
 
 from __future__ import annotations
 
-import warnings
 from typing import Callable, Dict, List, Optional, Union
 
 import pandas as pd
@@ -206,84 +211,6 @@ def bind_shadow_matrix(
         shadow = shadow | df.isin(missing_values)
     shadow.columns = [f"{col}_NA" for col in df.columns]
     return shadow
-
-
-@deprecated_api(
-    "Use `from data_quality_toolkit.cleaning import clean_names` instead.",
-    since="0.2.0",
-)
-def clean_names(*args, **kwargs):
-    """Legacy shim — emits :class:`FutureWarning`.
-
-    .. deprecated:: 0.2.0
-        Moved to ``data_quality_toolkit.cleaning``.
-    """
-    warnings.warn(
-        "clean_names moved to data_quality_toolkit.cleaning and will be "
-        "removed from missingly in a future release.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    try:
-        from data_quality_toolkit.cleaning import clean_names as _clean
-    except ImportError as exc:
-        raise ImportError(
-            "data_quality_toolkit is required for clean_names(). "
-            "Install it with: pip install data-quality-toolkit"
-        ) from exc
-    return _clean(*args, **kwargs)
-
-
-@deprecated_api(
-    "Use `from data_quality_toolkit.cleaning import remove_empty` instead.",
-    since="0.2.0",
-)
-def remove_empty(*args, **kwargs):
-    """Legacy shim — emits :class:`FutureWarning`.
-
-    .. deprecated:: 0.2.0
-        Moved to ``data_quality_toolkit.cleaning``.
-    """
-    warnings.warn(
-        "remove_empty moved to data_quality_toolkit.cleaning and will be "
-        "removed from missingly in a future release.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    try:
-        from data_quality_toolkit.cleaning import remove_empty as _remove
-    except ImportError as exc:
-        raise ImportError(
-            "data_quality_toolkit is required for remove_empty(). "
-            "Install it with: pip install data-quality-toolkit"
-        ) from exc
-    return _remove(*args, **kwargs)
-
-
-@deprecated_api(
-    "Use `from data_quality_toolkit.cleaning import coalesce_columns` instead.",
-    since="0.2.0",
-)
-def coalesce_columns(*args, **kwargs):
-    """Legacy shim — emits :class:`FutureWarning`.
-
-    .. deprecated:: 0.2.0
-        Moved to ``data_quality_toolkit.cleaning``.
-    """
-    warnings.warn(
-        "coalesce_columns moved to data_quality_toolkit.cleaning and will be "
-        "removed from missingly in a future release.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    try:
-        from data_quality_toolkit.cleaning import coalesce_columns as _coal
-    except ImportError as exc:
-        raise ImportError(
-            "data_quality_toolkit is required for coalesce_columns(). "
-            "Install it with: pip install data-quality-toolkit"
-        ) from exc
-    return _coal(*args, **kwargs)
 
 
 @deprecated_api(

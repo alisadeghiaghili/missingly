@@ -12,8 +12,6 @@ allows the core missingly API to be used as fluent method chains:
     cleaned = (
         df
         .miss.replace_with_na({'score': -99, 'label': 'N/A'})
-        .miss.remove_empty(thresh_col=0.9)
-        .miss.clean_names()
         .miss.miss_as_feature()
     )
 
@@ -304,7 +302,7 @@ class MissinglyAccessor:
     >>> df = pd.DataFrame({'A': [1, None, 3], 'B': [None, 2, 3]})
     >>> df.miss.n_miss()
     2
-    >>> cleaned = df.miss.replace_with_na({'A': -99}).miss.remove_empty()
+    >>> cleaned = df.miss.replace_with_na({'A': -99})
     """
 
     def __init__(self, pandas_obj: pd.DataFrame) -> None:
@@ -348,92 +346,6 @@ class MissinglyAccessor:
         pd.DataFrame
         """
         return manipulation.replace_with_na_all(self._df, condition)
-
-    def clean_names(
-        self,
-        *,
-        case: str = "lower",
-        sep: str = "_",
-        strip_accents: bool = False,
-    ) -> pd.DataFrame:
-        """Normalise column names and return a new DataFrame.
-
-        The implementation lives in ``data_quality_toolkit`` (the module
-        function is a deprecated shim), so this wrapper keeps its explicit
-        v1 signature.
-
-        Parameters
-        ----------
-        case : str, optional
-        sep : str, optional
-        strip_accents : bool, optional
-
-        Returns
-        -------
-        pd.DataFrame
-        """
-        return manipulation.clean_names(
-            self._df, case=case, sep=sep, strip_accents=strip_accents
-        )
-
-    def remove_empty(
-        self,
-        *,
-        axis: Union[str, int] = "both",
-        missing_values: Optional[List] = None,
-        thresh_row: Optional[float] = None,
-        thresh_col: Optional[float] = None,
-    ) -> pd.DataFrame:
-        """Drop empty rows/columns and return a new DataFrame.
-
-        The implementation lives in ``data_quality_toolkit`` (the module
-        function is a deprecated shim), so this wrapper keeps its explicit
-        v1 signature.
-
-        Parameters
-        ----------
-        axis : str or int, optional
-        missing_values : list, optional
-        thresh_row : float, optional
-        thresh_col : float, optional
-
-        Returns
-        -------
-        pd.DataFrame
-        """
-        return manipulation.remove_empty(
-            self._df,
-            axis=axis,
-            missing_values=missing_values,
-            thresh_row=thresh_row,
-            thresh_col=thresh_col,
-        )
-
-    def coalesce_columns(
-        self,
-        target: str,
-        *donors: str,
-        remove_donors: bool = False,
-    ) -> pd.DataFrame:
-        """Fill missing values in *target* from donor columns (SQL COALESCE).
-
-        The implementation lives in ``data_quality_toolkit`` (the module
-        function is a deprecated shim), so this wrapper keeps its explicit
-        v1 signature.
-
-        Parameters
-        ----------
-        target : str
-        *donors : str
-        remove_donors : bool, optional
-
-        Returns
-        -------
-        pd.DataFrame
-        """
-        return manipulation.coalesce_columns(
-            self._df, target, *donors, remove_donors=remove_donors
-        )
 
     def miss_as_feature(
         self,

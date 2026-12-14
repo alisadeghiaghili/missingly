@@ -240,12 +240,15 @@ from missingly.manipulation import (
 )
 
 # ---------------------------------------------------------------------------
-# Legacy / experimental shims  (importable but NOT in __all__)
+# Legacy / experimental APIs  (importable but NOT in __all__)
 # Each emits FutureWarning on use; they may be moved, renamed, or removed in a
 # future release without a major-version bump (see _deprecation.deprecated_api).
+# The DQT forwarding shims (clean_names, remove_empty, coalesce_columns,
+# memory_usage_mb, optimize_dtypes, chunk_apply, hotelling_test) and the
+# missingly.performance module were removed in the v2 line (issue #81);
+# missingly never imports data_quality_toolkit.
 # ---------------------------------------------------------------------------
 from missingly.stats_extra import (
-    hotelling_test as _hotelling_test,
     pattern_monotone_test as _pattern_monotone_test,
     missing_correlation_matrix as _missing_correlation_matrix,
 )
@@ -254,34 +257,18 @@ from missingly.timeseries import (
     vis_gap_lengths as _vis_gap_lengths,
 )
 from missingly.manipulation import (
-    clean_names as _clean_names,
-    remove_empty as _remove_empty,
-    coalesce_columns as _coalesce_columns,
     miss_as_feature as _miss_as_feature,
-)
-from missingly.performance import (
-    chunk_apply as _chunk_apply,
-    memory_usage_mb as _memory_usage_mb,
-    optimize_dtypes as _optimize_dtypes,
 )
 
 # Deprecated aliases.  Each source function is already decorated with
 # @deprecated_api in its own module (with a more specific message); re-wrapping
 # them here emitted the FutureWarning twice, so re-export them directly.
-hotelling_test = _hotelling_test
 pattern_monotone_test = _pattern_monotone_test
 missing_correlation_matrix = _missing_correlation_matrix
 gap_table = _gap_table
 vis_gap_lengths = _vis_gap_lengths
-clean_names = _clean_names
-remove_empty = _remove_empty
-coalesce_columns = _coalesce_columns
 miss_as_feature = _miss_as_feature
-chunk_apply = _chunk_apply
-memory_usage_mb = _memory_usage_mb
-optimize_dtypes = _optimize_dtypes
 
-_test_hotelling = hotelling_test
 _test_pattern_monotone = pattern_monotone_test
 
 # ---------------------------------------------------------------------------

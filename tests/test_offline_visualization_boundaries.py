@@ -142,8 +142,12 @@ def test_static_heatmap_never_imports_dqt_while_rendering(
     assert axis is not None
 
 
-def test_legacy_shims_do_not_import_dqt_when_missingly_is_imported() -> None:
-    """Allow deprecated APIs to remain lazy during the SemVer transition.
+def test_legacy_apis_do_not_import_dqt_when_missingly_is_imported() -> None:
+    """The v2 line closed the lazy call-time DQT exception (issue #81).
+
+    The former forwarding shims are removed; the remaining
+    legacy/experimental APIs are local implementations, and importing
+    their modules must leave DQT absent from ``sys.modules``.
 
     Returns
     -------
@@ -152,7 +156,8 @@ def test_legacy_shims_do_not_import_dqt_when_missingly_is_imported() -> None:
 
     Examples
     --------
-    This test removes cached DQT modules before importing the legacy shims.
+    This test removes cached DQT modules before importing the legacy
+    and experimental modules.
     """
     saved_modules = {
         name: sys.modules.pop(name)
@@ -161,7 +166,6 @@ def test_legacy_shims_do_not_import_dqt_when_missingly_is_imported() -> None:
     }
     try:
         __import__("missingly.manipulation")
-        __import__("missingly.performance")
         __import__("missingly.stats_extra")
         assert not any(name.startswith("data_quality_toolkit") for name in sys.modules)
     finally:

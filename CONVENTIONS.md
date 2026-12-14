@@ -42,10 +42,10 @@ they are treated as current defects.
   writes a user font cache, and does not import DQT. RTL uses an explicitly
   packaged font only when present, otherwise local system-font fallback with a
   warning.
-- Deprecated forwarding shims in `manipulation`, `performance`, and
-  `stats_extra` remain a narrowly scoped, lazy call-time DQT exception during
-  the current SemVer window. Their v2 removal or local redesign is tracked by
-  #81; no new core DQT dependency is permitted.
+- The deprecated forwarding shims in `manipulation`, `performance`, and
+  `stats_extra` were removed in the v2 line (issue #81). Core code never
+  imports DQT at import time or call time; DQT owns any bridge by importing
+  Missingly through a versioned adapter contract.
 
 ### Current active issue map
 
@@ -56,7 +56,7 @@ they are treated as current defects.
 - #40 — Release preflight, blocked by the applicable recovery phases.
 - #78 — Complete sklearn transformer contract coverage and validation.
 - #79 — Validate MI inference and pooling behavior for supported workflows.
-- #81 — Remove or redesign legacy DQT forwarding shims in v2.
+- #81 — Done (release pending): legacy DQT forwarding shims removed in the v2 line.
 - #83 — Reimplement localization from the stale i18n branch on current APIs.
 - #84 — Add licensed deterministic RTL rendering and visual regression tests.
 
@@ -812,9 +812,9 @@ currently resolves to the module rather than the documented singleton, and
 
 | File / Symbol                   | Deprecated in | Delete in | Reason                              |
 |---------------------------------|---------------|-----------|-------------------------------------|
-| `performance.py`                | v0.2.0        | v0.3.0    | Moved to DQT                        |
-| `stats_extra.hotelling_test`    | v0.2.0        | v0.3.0    | Moved to DQT                        |
-| `stats_extra.py` (shim)         | v0.2.0        | v0.3.0    | Merged into diagnostics.py          |
+| `performance.py`                | v0.2.0        | [x] DONE  | Removed in the v2 line (issue #81)  |
+| `stats_extra.hotelling_test`    | v0.2.0        | [x] DONE  | Removed in the v2 line (issue #81)  |
+| `stats_extra.py` (shim)         | v0.2.0        | [~] PART  | hotelling_test removed; local pattern_monotone_test / missing_correlation_matrix remain (experimental) |
 | `summary.py`                    | A1            | [x] DONE  | Deleted in A1 (session 6)           |
 | `stats.py`                      | A1            | [x] DONE  | Deleted in A1 (session 6)           |
 | `manipulation.py` (root)        | C3            | v0.4.0    | Out of scope; moved to utils/       |

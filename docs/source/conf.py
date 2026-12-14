@@ -67,7 +67,6 @@ autodoc_default_options = {
 autodoc_typehints = 'description'
 autodoc_mock_imports = [
     'plotly', 'upsetplot', 'arabic_reshaper', 'bidi',
-    'data_quality_toolkit',
 ]
 
 templates_path = ['_templates']

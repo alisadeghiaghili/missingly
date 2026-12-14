@@ -3,6 +3,10 @@
 .. deprecated:: 0.2.0
     These functions are experimental / legacy and emit :class:`FutureWarning`.
 
+The former ``hotelling_test`` forwarding shim was removed in the v2 line
+(issue #81); Hotelling's T-squared testing lives in the sister package
+``data_quality_toolkit``, which ``missingly`` never imports.
+
 Compatibility
 -------------
 Requires Python 3.9+ and pandas 2.1+.
@@ -19,31 +23,6 @@ from ._deprecation import deprecated_api
 
 # Prevent pytest from treating decorated functions as test items.
 __test__ = False
-
-
-@deprecated_api(
-    "Use `from data_quality_toolkit.statistics import hotelling_test` instead.",
-    since="0.2.0",
-)
-def hotelling_test(
-    frame: pd.DataFrame,
-    missing_values: Optional[list] = None,
-) -> Dict:
-    """Legacy shim — emits :class:`FutureWarning`.
-
-    .. deprecated:: 0.2.0
-        Moved to ``data_quality_toolkit.statistics``.
-    """
-    import warnings
-
-    warnings.warn(
-        "hotelling_test moved to data_quality_toolkit.statistics and will "
-        "be removed from missingly in a future release.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    from data_quality_toolkit.statistics import hotelling_test as _hotelling
-    return _hotelling(frame=frame, missing_values=missing_values)
 
 
 @deprecated_api(

@@ -6,14 +6,13 @@ Covers:
 - signature parity between every accessor method and the function it wraps,
 - one contract call per accessor wrapper (return type + one semantic property),
 - identical handling of a partly missing target in both association tests,
-- deprecation of silently ignored parameters.
+- deprecation of silently ignored parameters,
+- deliberate absence of the DQT forwarding methods removed with issue #81.
 """
 
 from __future__ import annotations
 
 import inspect
-import sys
-import types
 import warnings
 
 import matplotlib
@@ -111,9 +110,6 @@ _FUNCTION_MODULES = (diagnostics, visualise, impute, manipulation)
 # Accessor methods that deliberately do not mirror one public function.
 NOT_MIRRORED = {
     "impute": "dispatcher over several imputation functions, no single target",
-    "clean_names": "wrapped function is a deprecated (*args, **kwargs) shim",
-    "remove_empty": "wrapped function is a deprecated (*args, **kwargs) shim",
-    "coalesce_columns": "wrapped function is a deprecated (*args, **kwargs) shim",
 }
 
 # Deliberate parameter renames: accessor name replaces the wrapped name.
@@ -210,28 +206,6 @@ def _artists(ax: Axes) -> int:
     return len(ax.patches) + len(ax.lines) + len(ax.images) + len(ax.collections)
 
 
-@pytest.fixture
-def fake_cleaning(monkeypatch):
-    """Provide a stand-in ``data_quality_toolkit.cleaning`` module."""
-    calls: dict = {}
-
-    def _record(name):
-        def _fn(df, *args, **kwargs):
-            calls[name] = (args, kwargs)
-            return df
-
-        return _fn
-
-    module = types.ModuleType("data_quality_toolkit.cleaning")
-    for fn_name in ("clean_names", "remove_empty", "coalesce_columns"):
-        setattr(module, fn_name, _record(fn_name))
-    package = types.ModuleType("data_quality_toolkit")
-    package.cleaning = module
-    monkeypatch.setitem(sys.modules, "data_quality_toolkit", package)
-    monkeypatch.setitem(sys.modules, "data_quality_toolkit.cleaning", module)
-    return calls
-
-
 class TestWrapperContract:
     def test_replace_with_na(self, frame):
         out = frame.miss.replace_with_na({"x3": [frame["x3"].iloc[0]]})
@@ -243,15 +217,19 @@ class TestWrapperContract:
         assert isinstance(out, pd.DataFrame)
         assert out["grp"].isna().sum() == 20
 
-    def test_shim_wrappers_forward(self, frame, fake_cleaning):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            frame.miss.clean_names(case="upper")
-            frame.miss.remove_empty(thresh_row=0.5)
-            frame.miss.coalesce_columns("x1", "x2", remove_donors=True)
-        assert fake_cleaning["clean_names"][1]["case"] == "upper"
-        assert fake_cleaning["remove_empty"][1]["thresh_row"] == 0.5
-        assert fake_cleaning["coalesce_columns"][0] == ("x1", "x2")
+    def test_removed_dqt_forwarding_methods_are_absent(self, frame):
+        """#81: the DQT forwarding methods were removed with their shims.
+
+        ``MissinglyAccessor`` defines no ``__getattr__``, so a clean removal
+        means the names simply disappear: attribute lookup raises a plain
+        ``AttributeError``.  The replacements live in the sister package
+        ``data_quality_toolkit``, which missingly must never import.
+        """
+        for name in ("clean_names", "remove_empty", "coalesce_columns"):
+            assert not hasattr(MissinglyAccessor, name), name
+            assert not hasattr(frame.miss, name), name
+            with pytest.raises(AttributeError):
+                getattr(frame.miss, name)
 
     def test_miss_as_feature(self, frame):
         with pytest.warns(FutureWarning):
