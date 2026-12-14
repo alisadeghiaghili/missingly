@@ -43,6 +43,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged. The refactor is behaviour-preserving — the full suite is green
   (3863 tests, including the MICE golden fixtures) — and ``impute.py`` shrank
   from 3432 to 2364 lines.
+- Internal refactoring with no public API change, resolving the remaining
+  architecture-analysis findings. The model-based imputers (``impute_logreg``,
+  ``impute_polyreg``, ``impute_polr``, ``impute_rf``, ``impute_gb``) and their
+  shared encoding/fill helpers moved from ``impute.py`` into a new
+  ``missingly/_model_impute.py``; ``impute.py`` re-exports every moved name and
+  shrank from 2373 to 1186 lines. ``impute_mice`` was split into
+  execution-control validation and result-assembly helpers, clearing its
+  cyclomatic-complexity finding. The remaining flagged functions across
+  ``mi_contracts``, ``transformer``, ``timeseries``, ``simulate``, the
+  visualisation family, ``_distance``, ``compare`` and ``diagnostics`` were
+  reduced by the same behaviour-preserving helper extraction. The full suite is
+  green (3863 tests, including the golden fixtures), mypy is clean, and the
+  ruff ratchet baseline was refreshed with total debt decreased.
 
 ## [2.0.1] - 2026-12-12
 
